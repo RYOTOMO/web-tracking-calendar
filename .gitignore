@@ -6,3 +6,12 @@ dist
 .vscode/*
 !.vscode/extensions.json
 .idea
+
+# 本地运行后端生成的数据（SQLite 数据库与头像等个人数据，严禁提交）
+api/data/
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
