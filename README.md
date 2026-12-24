@@ -38,11 +38,11 @@
   - 底部 `+1` / `−1` 调整选中日期次数（最低为 0），右侧显示当前选中日期的大号次数；切换刻度后历史颜色按新档位自动重算。
 - **右下角头像菜单**：
   - `Switch user`：拉取 `/api/users` 并免密切换当前用户（受信设备策略）。
-  - `Settings`：当前为占位菜单项，暂无功能。
+  - `Settings`：打开 Settings 弹层，当前包含 `General → Language`，可在 English / Deutsch / 日本語 间即时切换；语言偏好保存在浏览器 `localStorage`（键名 `wt_lang`），刷新、登出后保持，月份 / 星期与所有界面文案随语言切换。
   - `Manage tabs`：进入侧边栏管理模式。
   - `Sign out`：登出并回到登录画面。
 - **布局**：桌面端主卡片固定 560px 高（矮屏由视口高度收口）；侧边栏与主区域在桌面端隐藏滚动条，仍可用滚轮 / 触控滚动；小屏（≤ 680px）自动改为上下布局。
-- **文案**：界面全部为英文，代码注释与文档为中文。
+- **文案**：界面支持 English（默认）/ Deutsch / 日本語，切换即时生效；代码注释与文档为中文。
 
 ### 设计体系
 
@@ -98,13 +98,15 @@ web-tracking/
 │   │   │   ├── Sidebar.tsx         # 图标化侧边栏、悬停提示、右键编辑、删除徽标
 │   │   │   ├── Calendar.tsx        # 周一起始月历、热力格、+1/−1 与大数字
 │   │   │   ├── NewTrackerPopover.tsx # 新建 / 编辑弹层（标题、颜色、Daily scale）
-│   │   │   └── AvatarMenu.tsx      # 头像菜单、Switch user、Manage tabs、Sign out
+│   │   │   ├── SettingsDialog.tsx  # Settings 弹层（General → Language，三语即时切换）
+│   │   │   └── AvatarMenu.tsx      # 头像菜单、Switch user、Settings、Manage tabs、Sign out
 │   │   ├── auth/
 │   │   │   └── AuthView.tsx        # 登录 / 注册双 pane、校验、提示、头像联动
 │   │   └── AvatarUploader.tsx      # 头像展示 / 上传预览（注册页使用）
 │   ├── lib/
 │   │   ├── api.ts                  # 后端 API 封装（apiFetch、ApiError、鉴权与用户接口）
 │   │   ├── color.ts                # Catppuccin Latte 混色与 Daily scale 档位计算
+│   │   ├── i18n.tsx                # i18n：英 / 德 / 日翻译表、语言 Context、错误文案映射
 │   │   └── trackerStore.ts         # Tracker 数据层（当前为 localStorage，按用户名隔离）
 │   ├── fonts.css                   # 自托管字体 @font-face 与字体栈（脚本生成）
 │   ├── index.css                   # 全部样式、动画、响应式与主题变量
@@ -433,7 +435,7 @@ docker ps --filter name=web-tracking
 ## 后续规划
 
 1. **Trackers 迁至后端**：在 SQLite 新增 trackers / records 表与 `/api/trackers` 系列接口（`GET/POST /api/trackers`、`PATCH/DELETE /api/trackers/:id`、`PUT /api/trackers/:id/records`），按会话用户隔离，替换 `src/lib/trackerStore.ts` 的 localStorage 实现，使打卡数据跨浏览器持久化。
-2. **管理员用户管理**：齿轮按钮进入用户管理（增删用户、重置密码等），替代当前占位的 `Settings` 菜单项。
-3. **Settings 页面**：补齐账号与偏好设置入口。
+2. **管理员用户管理**：登录页齿轮按钮进入用户管理（增删用户、重置密码等）。
+3. **Settings 扩展**：在 General → Language 基础上补齐账号与其余偏好设置（语言目前仅存于当前浏览器，后续可随用户同步到后端）。
 4. **头像处理**：服务端压缩、居中裁切、生成缩略图 / WebP，并提供头像更新接口与缓存失效策略。
 5. **HTTPS**：补齐 TLS 反向代理配置模板，配合 `WT_SECURE_COOKIES=on`；公网场景进一步考虑切换用户 PIN / 二次验证、限速持久化与按 IP 限速。

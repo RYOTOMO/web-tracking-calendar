@@ -1,10 +1,11 @@
-import { useState, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import {
   levelColor,
   levelForCount,
   levelTextColor,
   textColorForLevel,
 } from '../../lib/color'
+import { useI18n } from '../../lib/i18n'
 import type { Tracker } from '../../lib/trackerStore'
 
 interface CalendarProps {
@@ -23,15 +24,7 @@ interface VisibleMonth {
 /** 填充状态与「选中」正交：选中由额外的 calendar-cell--selected 类表达。 */
 type CellState = 'blank' | 'today' | 'heat' | 'past' | 'future'
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const GRID_CELL_COUNT = 42
-const MONTH_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  month: 'long',
-  year: 'numeric',
-})
-const MONTH_NAME_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  month: 'long',
-})
 
 /** 生成稳定的本地日期键 YYYY-MM-DD（不使用 toISOString，避免 UTC 偏移跨天）。 */
 export function formatDateKey(year: number, monthIndex: number, day: number): string {
@@ -65,16 +58,33 @@ function parseDateKey(dateKey: string): Date | null {
   return date
 }
 
-function monthLabel(year: number, monthIndex: number): string {
-  return MONTH_FORMATTER.format(new Date(year, monthIndex, 1))
-}
-
 export default function Calendar({
   tracker,
   selectedDate,
   onSelectDate,
   onAdjust,
 }: CalendarProps) {
+  const { t, locale } = useI18n()
+  const { monthFormatter, dayFormatter, weekdays } = useMemo(() => {
+    // 2024-01-01 是周一，依次取 7 天生成周一起始的星期标签。
+    const weekdayFormatter = new Intl.DateTimeFormat(locale, {
+      weekday: 'short',
+    })
+    return {
+      monthFormatter: new Intl.DateTimeFormat(locale, {
+        month: 'long',
+        year: 'numeric',
+      }),
+      dayFormatter: new Intl.DateTimeFormat(locale, {
+        month: 'long',
+        day: 'numeric',
+      }),
+      weekdays: Array.from({ length: 7 }, (_, i) =>
+        weekdayFormatter.format(new Date(2024, 0, 1 + i)),
+      ),
+    }
+  }, [locale])
+
   const [visibleMonth, setVisibleMonth] = useState<VisibleMonth>(() => {
     const base = parseDateKey(selectedDate) ?? new Date()
     return { year: base.getFullYear(), month: base.getMonth() }
@@ -83,8 +93,7 @@ export default function Calendar({
   const todayKey = getTodayKey()
   const { year, month } = visibleMonth
   const firstWeekdayOffset = (new Date(year, month, 1).getDay() + 6) % 7
-  const label = monthLabel(year, month)
-  const monthName = MONTH_NAME_FORMATTER.format(new Date(year, month, 1))
+  const label = monthFormatter.format(new Date(year, month, 1))
   const selectedCount = tracker.records[selectedDate] ?? 0
 
   const handleShiftMonth = (delta: -1 | 1) => {
@@ -112,7 +121,7 @@ export default function Calendar({
             type="button"
             className="calendar-nav-button"
             onClick={() => handleShiftMonth(-1)}
-            aria-label="Previous month"
+            aria-label={t('app.prevMonth')}
           >
             <svg
               viewBox="0 0 24 24"
@@ -133,7 +142,7 @@ export default function Calendar({
             type="button"
             className="calendar-nav-button"
             onClick={() => handleShiftMonth(1)}
-            aria-label="Next month"
+            aria-label={t('app.nextMonth')}
           >
             <svg
               viewBox="0 0 24 24"
@@ -154,8 +163,8 @@ export default function Calendar({
       </div>
 
       <div className="calendar-weekdays" aria-hidden="true">
-        {WEEKDAYS.map((weekday) => (
-          <span key={weekday} className="calendar-weekday">
+        {weekdays.map((weekday, index) => (
+          <span key={index} className="calendar-weekday">
             {weekday}
           </span>
         ))}
@@ -185,7 +194,7 @@ export default function Calendar({
           const count = tracker.records[dateKey] ?? 0
           const level = levelForCount(count, tracker.scale)
           // 无障碍名称与 tooltip 始终展示原始次数，不展示档位号。
-          const countLabel = `${monthName} ${day}: ${count} ${count === 1 ? 'check-in' : 'check-ins'}`
+          const countLabel = `${dayFormatter.format(date)}: ${count} ${count === 1 ? t('app.checkIn') : t('app.checkIns')}`
 
           let state: CellState
           if (isToday) state = 'today'
@@ -235,7 +244,7 @@ export default function Calendar({
           type="button"
           className="calendar-adjust calendar-adjust--add"
           onClick={() => onAdjust(1)}
-          aria-label="Add one check-in"
+          aria-label={t('app.addCheckIn')}
         >
           +1
         </button>
@@ -244,7 +253,7 @@ export default function Calendar({
           className="calendar-adjust calendar-adjust--subtract"
           onClick={() => onAdjust(-1)}
           disabled={selectedCount <= 0}
-          aria-label="Remove one check-in"
+          aria-label={t('app.removeCheckIn')}
         >
           −1
         </button>

@@ -11,6 +11,8 @@
  * 届时 trackerStore 的 localStorage 实现整体替换为 API 调用。
  */
 
+import { translateServerMessage } from './i18n'
+
 /** 后端返回的用户公开信息；avatarUrl 为同源绝对路径（如 /api/avatars/1.png），无头像时为 null。 */
 export interface ApiUser {
   username: string
@@ -116,9 +118,13 @@ async function parseJson<T>(response: Response): Promise<T> {
   }
 }
 
-/** 读取错误文案：ApiError 使用后端信息，其余异常降级为通用提示。 */
+/**
+ * 读取错误文案：ApiError 使用后端信息（映射为当前语言），其余异常降级为调用方传入的本地化提示。
+ */
 export function getApiErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.message) return error.message
+  if (error instanceof ApiError && error.message) {
+    return translateServerMessage(error.message)
+  }
   return fallback
 }
 

@@ -6,6 +6,7 @@ import {
   type FormEvent,
 } from 'react'
 import { AvatarDisplay, AvatarUploader } from '../AvatarUploader'
+import { useI18n } from '../../lib/i18n'
 import {
   ApiError,
   authLogin,
@@ -45,6 +46,7 @@ const DOUYIN_ICON_PATH =
   'M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z'
 
 export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
+  const { t } = useI18n()
   const [mode, setMode] = useState<Mode>('login')
 
   // 登录表单
@@ -68,8 +70,8 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
   const [registerSubmitting, setRegisterSubmitting] = useState(false)
 
   useEffect(() => {
-    document.title = mode === 'login' ? 'Web Tracking · Sign in' : 'Web Tracking · Sign up'
-  }, [mode])
+    document.title = `Web Tracking · ${mode === 'login' ? t('auth.signIn') : t('auth.createAccount')}`
+  }, [mode, t])
 
   const clearLoginNoticeTimer = useCallback(() => {
     if (loginNoticeTimer.current !== null) {
@@ -162,8 +164,8 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
 
     const username = loginUsername.trim()
     const nextErrors: LoginFieldErrors = {}
-    if (!username) nextErrors.username = 'Username is required'
-    if (!loginPassword) nextErrors.password = 'Password is required'
+    if (!username) nextErrors.username = t('auth.errUsernameRequired')
+    if (!loginPassword) nextErrors.password = t('auth.errPasswordRequired')
 
     setLoginErrors(nextErrors)
     if (nextErrors.username || nextErrors.password) {
@@ -179,13 +181,13 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
       onSignedIn(user.username, user.avatarUrl)
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        showLoginNotice({ tone: 'error', text: 'Incorrect username or password' })
+        showLoginNotice({ tone: 'error', text: t('auth.noticeIncorrect') })
       } else if (error instanceof ApiError && error.status === 429) {
-        showLoginNotice({ tone: 'error', text: 'Too many attempts, try again later' })
+        showLoginNotice({ tone: 'error', text: t('auth.noticeTooMany') })
       } else {
         showLoginNotice({
           tone: 'error',
-          text: getApiErrorMessage(error, 'Sign in failed, please retry'),
+          text: getApiErrorMessage(error, t('auth.noticeSignInFailed')),
         })
       }
     } finally {
@@ -246,17 +248,17 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
     const nextErrors: RegisterFieldErrors = {}
 
     if (!username) {
-      nextErrors.username = 'Username is required'
+      nextErrors.username = t('auth.errUsernameRequired')
     }
 
     if (!registerPassword.trim()) {
-      nextErrors.password = 'Password is required'
+      nextErrors.password = t('auth.errPasswordRequired')
     }
 
     if (!registerConfirmPassword) {
-      nextErrors.confirmPassword = 'Confirm your password'
+      nextErrors.confirmPassword = t('auth.errConfirmPassword')
     } else if (registerPassword && registerPassword !== registerConfirmPassword) {
-      nextErrors.confirmPassword = 'Passwords do not match'
+      nextErrors.confirmPassword = t('auth.errPasswordsMismatch')
     }
 
     setRegisterErrors(nextErrors)
@@ -280,21 +282,16 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
       onSignedIn(user.username, user.avatarUrl)
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        setRegisterErrors({ username: 'Username already exists' })
+        setRegisterErrors({ username: t('auth.errUsernameExists') })
       } else if (error instanceof ApiError && error.status === 413) {
         setRegisterNotice({
           tone: 'error',
-          text: 'Image must be under 1.5MB',
-        })
-      } else if (error instanceof ApiError && error.status === 400) {
-        setRegisterNotice({
-          tone: 'error',
-          text: getApiErrorMessage(error, 'Sign up failed, please retry'),
+          text: t('auth.noticeImageTooBig'),
         })
       } else {
         setRegisterNotice({
           tone: 'error',
-          text: getApiErrorMessage(error, 'Sign up failed, please retry'),
+          text: getApiErrorMessage(error, t('auth.noticeSignUpFailed')),
         })
       }
     } finally {
@@ -304,7 +301,7 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
 
   return (
     <main className="page">
-      <section className="auth-card" aria-label="Account">
+      <section className="auth-card" aria-label={t('menu.account')}>
         <div className="auth-panes">
           {/* 登录画面 */}
           <div
@@ -318,7 +315,7 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
 
               <div className="fields">
                 <div className="field">
-                  <label className="field-label" htmlFor="login-username">Username</label>
+                  <label className="field-label" htmlFor="login-username">{t('auth.username')}</label>
                   <input
                     id="login-username"
                     className={`text-input${loginErrors.username ? ' has-error' : ''}`}
@@ -338,7 +335,7 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
                 </div>
 
                 <div className="field">
-                  <label className="field-label" htmlFor="login-password">Password</label>
+                  <label className="field-label" htmlFor="login-password">{t('auth.password')}</label>
                   <input
                     id="login-password"
                     className={`text-input${loginErrors.password ? ' has-error' : ''}`}
@@ -362,13 +359,13 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
                   type="submit"
                   disabled={loginSubmitting}
                 >
-                  Sign in
+                  {t('auth.signIn')}
                 </button>
                 {/* TODO: 接入用户管理（增删用户）功能；当前按钮仅为入口占位，暂无功能。 */}
                 <button
                   className="gear-button"
                   type="button"
-                  aria-label="User management"
+                  aria-label={t('menu.userManagement')}
                 >
                   <svg
                     className="gear-icon"
@@ -399,7 +396,7 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
 
               <div className="pane-footer">
                 <div className="footer-meta">
-                  <p className="footer-tagline">– Quick jump –</p>
+                  <p className="footer-tagline">{`– ${t('auth.quickJump')} –`}</p>
                   <div className="footer-icons">
                     {/* GitHub 仓库主页 */}
                     <a
@@ -481,7 +478,7 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
                       href="https://github.com/RYOTOMO/web-tracking-calendar#readme"
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label="View README"
+                      aria-label={t('auth.viewReadme')}
                     >
                       R
                     </a>
@@ -492,7 +489,7 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
                   type="button"
                   onClick={() => switchMode('register')}
                 >
-                  Create an account
+                  {t('auth.createAccount')}
                 </button>
               </div>
             </form>
@@ -514,7 +511,7 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
 
               <div className="fields">
                 <div className="field">
-                  <label className="field-label" htmlFor="register-username">Username</label>
+                  <label className="field-label" htmlFor="register-username">{t('auth.username')}</label>
                   <input
                     id="register-username"
                     className={`text-input${registerErrors.username ? ' has-error' : ''}`}
@@ -534,7 +531,7 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
                 </div>
 
                 <div className="field">
-                  <label className="field-label" htmlFor="register-password">Password</label>
+                  <label className="field-label" htmlFor="register-password">{t('auth.password')}</label>
                   <input
                     id="register-password"
                     className={`text-input${registerErrors.password ? ' has-error' : ''}`}
@@ -552,7 +549,7 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
                 </div>
 
                 <div className="field">
-                  <label className="field-label" htmlFor="register-confirm-password">Confirm password</label>
+                  <label className="field-label" htmlFor="register-confirm-password">{t('auth.confirmPassword')}</label>
                   <input
                     id="register-confirm-password"
                     className={`text-input${registerErrors.confirmPassword ? ' has-error' : ''}`}
@@ -577,7 +574,7 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
                 type="submit"
                 disabled={registerSubmitting}
               >
-                Create account
+                {t('auth.createAccount')}
               </button>
 
               <p
@@ -595,7 +592,7 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
                   type="button"
                   onClick={() => switchMode('login')}
                 >
-                  Sign in
+                  {t('auth.signIn')}
                 </button>
               </div>
             </form>

@@ -1,4 +1,5 @@
 import { useRef, type ChangeEvent } from 'react'
+import { useI18n } from '../lib/i18n'
 
 /** 头像大小上限：1.5MB，与后端限制一致。 */
 const MAX_AVATAR_BYTES = 1.5 * 1024 * 1024
@@ -36,10 +37,11 @@ function AvatarGraphic({ avatar, alt }: AvatarGraphicProps) {
  * 无悬停遮罩、无 "Upload avatar" 文案、cursor 不为 pointer、不参与键盘聚焦。
  */
 export function AvatarDisplay({ avatar }: { avatar: string | null }) {
+  const { t } = useI18n()
   return (
     <div className="avatar-wrap">
       <div className="avatar-display">
-        <AvatarGraphic avatar={avatar} alt="User avatar" />
+        <AvatarGraphic avatar={avatar} alt={t('auth.userAvatar')} />
       </div>
     </div>
   )
@@ -66,6 +68,7 @@ export function AvatarUploader({
   onAvatarFile,
   onError,
 }: AvatarUploaderProps) {
+  const { t } = useI18n()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const openFilePicker = () => {
@@ -79,12 +82,12 @@ export function AvatarUploader({
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      onError('Images only')
+      onError(t('auth.noticeImagesOnly'))
       return
     }
 
     if (file.size > MAX_AVATAR_BYTES) {
-      onError('Image must be under 1.5MB')
+      onError(t('auth.noticeImageTooBig'))
       return
     }
 
@@ -95,10 +98,10 @@ export function AvatarUploader({
         onAvatarChange(reader.result)
         onAvatarFile(file)
       } else {
-        onError('Failed to read image')
+        onError(t('auth.noticeReadFailed'))
       }
     }
-    reader.onerror = () => onError('Failed to read image')
+    reader.onerror = () => onError(t('auth.noticeReadFailed'))
     reader.readAsDataURL(file)
   }
 
@@ -108,11 +111,11 @@ export function AvatarUploader({
         className="avatar-button"
         type="button"
         onClick={openFilePicker}
-        aria-label="Upload avatar"
+        aria-label={t('auth.uploadAvatar')}
       >
-        <AvatarGraphic avatar={avatar} alt="Avatar preview" />
+        <AvatarGraphic avatar={avatar} alt={t('auth.avatarPreview')} />
         <span className="avatar-overlay" aria-hidden="true">
-          Upload avatar
+          {t('auth.uploadAvatar')}
         </span>
       </button>
 

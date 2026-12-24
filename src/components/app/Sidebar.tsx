@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import type { Tracker } from '../../lib/trackerStore'
+import { useI18n } from '../../lib/i18n'
 
 interface SidebarProps {
   trackers: Tracker[]
@@ -40,6 +41,7 @@ export default function Sidebar({
   onToggleManage,
   onOpenNewTracker,
 }: SidebarProps) {
+  const { t } = useI18n()
   const [removingId, setRemovingId] = useState<string | null>(null)
   const removeTimerRef = useRef<number | null>(null)
   const onDeleteRef = useRef(onDeleteTracker)
@@ -129,7 +131,7 @@ export default function Sidebar({
 
   return (
     <>
-      <aside className="app-sidebar" aria-label="Trackers">
+      <aside className="app-sidebar" aria-label={t('app.trackers')}>
         <div className="sidebar-tabs">
           {trackers.map((tracker, index) => {
             const isActive = tracker.id === activeTrackerId
@@ -178,7 +180,7 @@ export default function Sidebar({
                   <button
                     type="button"
                     className="tab-delete-badge"
-                    aria-label="Delete tracker"
+                    aria-label={t('app.deleteTracker')}
                     onClick={() => requestDelete(tracker.id)}
                   >
                     {/* 徽章是 wrapper 的绝对定位子元素，抖动动画只作用于 chip，因此徽章保持不动。 */}
@@ -209,7 +211,7 @@ export default function Sidebar({
             type="button"
             className="sidebar-action sidebar-action--new"
             onClick={onOpenNewTracker}
-            aria-label="New tracker"
+            aria-label={t('app.newTracker')}
             disabled={manageMode}
           >
             <svg
@@ -232,7 +234,7 @@ export default function Sidebar({
             type="button"
             className={`sidebar-action sidebar-action--manage${manageMode ? ' is-active' : ''}`}
             onClick={onToggleManage}
-            aria-label={manageMode ? 'Done' : 'Manage trackers'}
+            aria-label={manageMode ? t('app.done') : t('app.manageTrackers')}
             aria-pressed={manageMode}
           >
             {manageMode ? (

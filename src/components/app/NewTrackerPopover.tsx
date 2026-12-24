@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import type { Scale } from '../../lib/color'
+import { useI18n, type TKey } from '../../lib/i18n'
 
 interface TrackerFormValues {
   title: string
@@ -39,10 +40,10 @@ const TRACKER_COLORS = [
   { name: 'Lavender', value: '#7287fd' },
 ] as const
 
-const SCALE_OPTIONS: ReadonlyArray<{ value: Scale; name: string }> = [
-  { value: 'light', name: 'Light' },
-  { value: 'standard', name: 'Standard' },
-  { value: 'frequent', name: 'Frequent' },
+const SCALE_OPTIONS: ReadonlyArray<{ value: Scale; nameKey: TKey }> = [
+  { value: 'light', nameKey: 'scale.light' },
+  { value: 'standard', nameKey: 'scale.standard' },
+  { value: 'frequent', nameKey: 'scale.frequent' },
 ]
 
 const DEFAULT_COLOR = '#1e66f5'
@@ -54,6 +55,7 @@ export default function NewTrackerPopover({
   onClose,
   onSubmit,
 }: NewTrackerPopoverProps) {
+  const { t } = useI18n()
   const [title, setTitle] = useState(initialValues?.title ?? '')
   const [selectedColor, setSelectedColor] = useState(
     initialValues?.color ?? DEFAULT_COLOR,
@@ -92,12 +94,12 @@ export default function NewTrackerPopover({
         className="new-tracker-popover"
         role="dialog"
         aria-modal="true"
-        aria-label={isEdit ? 'Edit tracker' : 'New tracker'}
+        aria-label={isEdit ? t('popover.editTracker') : t('popover.newTracker')}
       >
         <form onSubmit={handleSubmit}>
           <div className="popover-field">
             <label className="popover-label" htmlFor="new-tracker-title">
-              Title
+              {t('popover.title')}
             </label>
             <input
               ref={inputRef}
@@ -113,7 +115,7 @@ export default function NewTrackerPopover({
 
           <div className="popover-field">
             <span className="popover-label" id="new-tracker-color-label">
-              Color
+              {t('popover.color')}
             </span>
             <div
               className="color-picker"
@@ -136,7 +138,7 @@ export default function NewTrackerPopover({
 
           <div className="popover-field">
             <span className="popover-label" id="new-tracker-scale-label">
-              Daily scale
+              {t('popover.dailyScale')}
             </span>
             <div
               className="scale-options"
@@ -158,7 +160,7 @@ export default function NewTrackerPopover({
                     checked={scale === option.value}
                     onChange={() => setScale(option.value)}
                   />
-                  <span className="scale-name">{option.name}</span>
+                  <span className="scale-name">{t(option.nameKey)}</span>
                 </label>
               ))}
             </div>
@@ -170,14 +172,14 @@ export default function NewTrackerPopover({
               className="popover-button popover-button--ghost"
               onClick={onClose}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               className="popover-button popover-button--primary"
               disabled={!trimmedTitle}
             >
-              {isEdit ? 'Save' : 'Create'}
+              {isEdit ? t('common.save') : t('common.create')}
             </button>
           </div>
         </form>

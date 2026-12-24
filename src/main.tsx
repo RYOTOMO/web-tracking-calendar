@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { I18nProvider } from './lib/i18n'
 import './index.css'
 // 自托管字体样式必须在 index.css 之后加载，才能覆盖 :root 的 font-family。
 import './fonts.css'
@@ -16,6 +17,8 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <I18nProvider>
+      <App />
+    </I18nProvider>
   </StrictMode>,
 )

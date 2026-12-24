@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import AuthView from './components/auth/AuthView'
 import AppView from './components/app/AppView'
 import { authLogout, authMe } from './lib/api'
+import { useI18n } from './lib/i18n'
 
 type View = 'login' | 'register' | 'app'
 
 export default function App() {
+  const { t } = useI18n()
   // 顶层状态机：挂载时向真实后端查询当前会话；登录/注册画面由 AuthView 负责双 pane。
   const [booting, setBooting] = useState(true)
   const [sessionUser, setSessionUser] = useState<string | null>(null)
@@ -65,7 +67,7 @@ export default function App() {
   if (booting) {
     return (
       <main className="page auth-loading-page">
-        <div className="auth-loading" role="status" aria-label="Loading">
+        <div className="auth-loading" role="status" aria-label={t('common.loading')}>
           <span className="auth-spinner" aria-hidden="true" />
         </div>
       </main>

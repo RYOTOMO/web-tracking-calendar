@@ -6,6 +6,7 @@ import {
   listUsers,
   type ApiUser,
 } from '../../lib/api'
+import { useI18n, type TKey } from '../../lib/i18n'
 
 interface AvatarMenuProps {
   username: string
@@ -19,6 +20,7 @@ interface AvatarMenuProps {
   /** 会话失效（401）：回到登录画面。 */
   onSessionExpired: () => void
   onManageTabs: () => void
+  onOpenSettings: () => void
 }
 
 /** 当前登录用户的头像内容：有头像显示图片，否则显示默认白色 person 图标。 */
@@ -59,7 +61,9 @@ export default function AvatarMenu({
   onSwitched,
   onSessionExpired,
   onManageTabs,
+  onOpenSettings,
 }: AvatarMenuProps) {
+  const { t } = useI18n()
   const dockRef = useRef<HTMLDivElement>(null)
   const switcherRef = useRef<HTMLDivElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -69,7 +73,7 @@ export default function AvatarMenu({
   const [switcherOpen, setSwitcherOpen] = useState(false)
   const [users, setUsers] = useState<ApiUser[] | null>(null)
   const [usersLoading, setUsersLoading] = useState(false)
-  const [switcherError, setSwitcherError] = useState<string | null>(null)
+  const [switcherError, setSwitcherError] = useState<TKey | null>(null)
   const [pendingUsername, setPendingUsername] = useState<string | null>(null)
 
   // 外部关闭以 pointerdown 起点判断：只有按下发生在头像按钮与菜单之外才关闭；
@@ -118,7 +122,7 @@ export default function AvatarMenu({
           onSessionExpired()
           return
         }
-        setSwitcherError('Failed to load users')
+        setSwitcherError('menu.failedLoadUsers')
       })
       .finally(() => {
         if (switcherRequestRef.current !== requestId) return
@@ -162,14 +166,14 @@ export default function AvatarMenu({
         return
       }
       if (error instanceof ApiError && error.status === 403) {
-        setSwitcherError('Device not trusted')
+        setSwitcherError('menu.deviceNotTrusted')
         return
       }
       if (error instanceof ApiError && error.status === 404) {
-        setSwitcherError('User not found')
+        setSwitcherError('menu.userNotFound')
         return
       }
-      setSwitcherError('Failed to switch user')
+      setSwitcherError('menu.failedSwitch')
     } finally {
       setPendingUsername(null)
     }
@@ -181,7 +185,7 @@ export default function AvatarMenu({
         type="button"
         className="avatar-trigger"
         onClick={onToggle}
-        aria-label="Account menu"
+        aria-label={t('menu.accountMenu')}
         aria-haspopup="menu"
         aria-expanded={open}
       >
@@ -189,7 +193,11 @@ export default function AvatarMenu({
       </button>
 
       {open && (
-        <div className="avatar-menu" role="menu" aria-label="Account menu">
+        <div
+          className="avatar-menu"
+          role="menu"
+          aria-label={t('menu.accountMenu')}
+        >
           <div className="avatar-menu-user">
             <span className="avatar-menu-avatar">
               <AvatarContent avatar={avatar} />
@@ -217,14 +225,14 @@ export default function AvatarMenu({
             >
               <path d="M7 7h12m0 0-3-3m3 3-3 3M17 17H5m0 0 3-3m-3 3 3 3" />
             </svg>
-            Switch user
+            {t('menu.switchUser')}
           </button>
 
-          {/* TODO: 接入 Settings 页面；当前为占位菜单项，暂无功能。 */}
           <button
             type="button"
             role="menuitem"
             className="avatar-menu-item"
+            onClick={onOpenSettings}
           >
             <svg
               viewBox="0 0 24 24"
@@ -240,7 +248,7 @@ export default function AvatarMenu({
                 d="M11.078 2.25c-.917 0-1.699.663-1.85 1.567L9.05 4.889c-.02.12-.115.26-.297.348a7.493 7.493 0 0 0-.986.57c-.166.115-.334.126-.45.083L6.3 5.508a1.875 1.875 0 0 0-2.282.819l-.922 1.597a1.875 1.875 0 0 0 .432 2.385l.84.692c.095.078.17.229.154.43a7.598 7.598 0 0 0 0 1.139c.015.2-.059.352-.153.43l-.841.692a1.875 1.875 0 0 0-.432 2.385l.922 1.597a1.875 1.875 0 0 0 2.282.818l1.019-.382c.115-.043.283-.031.45.082.312.214.641.405.985.57.182.088.277.228.297.35l.178 1.071c.151.904.933 1.567 1.85 1.567h1.844c.916 0 1.699-.663 1.85-1.567l.178-1.072c.02-.12.114-.26.297-.349.344-.165.673-.356.985-.57.167-.114.335-.125.45-.082l1.02.382a1.875 1.875 0 0 0 2.28-.819l.923-1.597a1.875 1.875 0 0 0-.432-2.385l-.84-.692c-.095-.078-.17-.229-.154-.43a7.614 7.614 0 0 0 0-1.139c-.016-.2.059-.352.153-.43l.84-.692c.708-.582.891-1.59.433-2.385l-.922-1.597a1.875 1.875 0 0 0-2.282-.818l-1.02.382c-.114.043-.282.031-.449-.083a7.49 7.49 0 0 0-.985-.57c-.183-.087-.277-.227-.297-.348l-.179-1.072a1.875 1.875 0 0 0-1.85-1.567h-1.843ZM12 15.75a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5Z"
               />
             </svg>
-            Settings
+            {t('menu.settings')}
           </button>
 
           <button
@@ -266,7 +274,7 @@ export default function AvatarMenu({
               <circle cx="8.5" cy="12" r="2.1" />
               <circle cx="12.5" cy="17" r="2.1" />
             </svg>
-            Manage tabs
+            {t('menu.manageTabs')}
           </button>
 
           <div className="avatar-menu-divider" role="separator" />
@@ -292,7 +300,7 @@ export default function AvatarMenu({
               <path d="M15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3" />
               <path d="M10 8l4 4-4 4M14 12H4" />
             </svg>
-            Sign out
+            {t('menu.signOut')}
           </button>
         </div>
       )}
@@ -313,15 +321,17 @@ export default function AvatarMenu({
             className="user-switcher"
             role="dialog"
             aria-modal="true"
-            aria-label="Switch user"
+            aria-label={t('menu.switchUser')}
           >
             <div className="user-switcher-header">
-              <span className="user-switcher-title">Switch user</span>
+              <span className="user-switcher-title">
+                {t('menu.switchUser')}
+              </span>
               <button
                 ref={closeButtonRef}
                 type="button"
                 className="user-switcher-close"
-                aria-label="Close"
+                aria-label={t('common.close')}
                 onClick={closeSwitcher}
               >
                 <svg
@@ -343,17 +353,19 @@ export default function AvatarMenu({
             <div className="user-switcher-body">
               {usersLoading ? (
                 <p className="user-switcher-status" role="status">
-                  Loading…
+                  {t('common.loading')}
                 </p>
               ) : (
                 <>
                   {switcherError && (
                     <p className="user-switcher-error" role="alert">
-                      {switcherError}
+                      {t(switcherError)}
                     </p>
                   )}
                   {users && users.length === 0 && !switcherError && (
-                    <p className="user-switcher-status">No users yet</p>
+                    <p className="user-switcher-status">
+                      {t('menu.noUsers')}
+                    </p>
                   )}
                   {users && users.length > 0 && (
                     <ul className="user-switcher-list">

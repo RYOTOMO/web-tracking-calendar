@@ -17,6 +17,8 @@ import Sidebar from './Sidebar'
 import NewTrackerPopover from './NewTrackerPopover'
 import Calendar, { getTodayKey } from './Calendar'
 import AvatarMenu from './AvatarMenu'
+import SettingsDialog from './SettingsDialog'
+import { useI18n } from '../../lib/i18n'
 
 interface AppViewProps {
   username: string
@@ -81,6 +83,7 @@ export default function AppView({
   // 鉴权已切换为真实后端 Cookie 会话；tracker 数据本轮仍留在 localStorage。
   // TODO(Go API)：切换为 GET/POST /api/trackers、DELETE /api/trackers/:id、
   // PUT /api/trackers/:id/records，统一走 lib/api.ts 的 apiFetch。
+  const { t } = useI18n()
   const [trackers, setTrackers] = useState<Tracker[]>(() =>
     loadTrackers(username),
   )
@@ -91,6 +94,7 @@ export default function AppView({
   const [manageMode, setManageMode] = useState(false)
   const [trackerDialog, setTrackerDialog] = useState<TrackerDialogState>(null)
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   // 切换方向：滑动 / 点击 tab 切换时决定新内容的入场动画方向；null 表示不做动画。
   const [slideDirection, setSlideDirection] = useState<SlideDirection | null>(null)
 
@@ -109,8 +113,8 @@ export default function AppView({
   }, [activeTrackerId])
 
   useEffect(() => {
-    document.title = 'Web Tracking'
-  }, [])
+    document.title = t('app.name')
+  }, [t])
 
   const activeTracker = useMemo(
     () => trackers.find((tracker) => tracker.id === activeTrackerId) ?? null,
@@ -130,6 +134,10 @@ export default function AppView({
         setTrackerDialog(null)
         return
       }
+      if (settingsOpen) {
+        setSettingsOpen(false)
+        return
+      }
       if (avatarMenuOpen) {
         setAvatarMenuOpen(false)
         return
@@ -139,7 +147,7 @@ export default function AppView({
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [trackerDialog, avatarMenuOpen, manageMode])
+  }, [trackerDialog, settingsOpen, avatarMenuOpen, manageMode])
 
   const handleOpenNewTracker = useCallback(() => {
     setAvatarMenuOpen(false)
@@ -170,6 +178,15 @@ export default function AppView({
     setManageMode(true)
   }, [])
 
+  const handleOpenSettings = useCallback(() => {
+    setAvatarMenuOpen(false)
+    setSettingsOpen(true)
+  }, [])
+
+  const handleCloseSettings = useCallback(() => {
+    setSettingsOpen(false)
+  }, [])
+
   const handleToggleManage = useCallback(() => {
     setAvatarMenuOpen(false)
     setManageMode((previous) => !previous)
@@ -178,6 +195,7 @@ export default function AppView({
   const handleSignOut = useCallback(() => {
     setTrackerDialog(null)
     setAvatarMenuOpen(false)
+    setSettingsOpen(false)
     setManageMode(false)
     onSignOut()
   }, [onSignOut])
@@ -393,7 +411,7 @@ export default function AppView({
 
   return (
     <main className="page app-page">
-      <section className="app-card" aria-label="Tracker dashboard">
+      <section className="app-card" aria-label={t('app.trackerDashboard')}>
         <Sidebar
           trackers={trackers}
           activeTrackerId={activeTrackerId}
@@ -425,13 +443,13 @@ export default function AppView({
               />
             ) : (
               <div className="app-empty">
-                <p className="app-empty-text">No trackers yet</p>
+                <p className="app-empty-text">{t('app.noTrackers')}</p>
                 <button
                   type="button"
                   className="app-empty-button"
                   onClick={handleOpenNewTracker}
                 >
-                  Create one
+                  {t('app.createOne')}
                 </button>
               </div>
             )}
@@ -447,6 +465,7 @@ export default function AppView({
             onSwitched={onSignedIn}
             onSessionExpired={handleSignOut}
             onManageTabs={handleManageTabsFromMenu}
+            onOpenSettings={handleOpenSettings}
           />
         </section>
 
@@ -476,6 +495,8 @@ export default function AppView({
           }
         />
       )}
+
+      {settingsOpen && <SettingsDialog onClose={handleCloseSettings} />}
     </main>
   )
 }
