@@ -1,25 +1,55 @@
 # Web Tracking
 
-面向个人部署场景的 Web 软件。当前为 **第一阶段**：完成账号登录 / 注册界面与 Docker 部署配置，账号数据暂由浏览器 `localStorage` 模拟，为后续接入真实后端与数据库预留结构。
+面向个人 / 家庭内网部署的日常打卡 Web 应用：React 前端 + Go 后端 + SQLite，Docker Compose 一键部署。账号、会话、受信设备与头像均已由真实后端持久化到服务端数据卷。
 
-## 当前阶段功能
+> **当前唯一遗留**：打卡（tracker）与每日次数数据目前仍保存在浏览器 `localStorage`（键名 `wt_trackers`，按用户名隔离），**更换浏览器或清除站点数据会丢失**；后端 trackers API 与数据表属于下一步规划。除此之外，登录、注册、会话与头像均为真实服务端存储。
 
-- **登录画面（默认）**：自上而下依次为圆形头像、用户名输入框、密码输入框、「登 录」按钮、底部「去注册」小链接。
-- **注册画面**：同一张卡片内切换为圆形头像、用户名、设置密码、确认密码、「注 册」按钮、底部「去登录」小链接。
-- **头像上传与联动**：
-  - 默认头像为 92px 蓝色圆形 + 内联白色 person SVG，不依赖外部图片。
-  - 点击头像可上传本地图片（隐藏的 `<input type="file" accept="image/*">`，`FileReader` 读取为 dataURL），图片在圆内以 `object-fit: cover` 居中裁切。
-  - 悬停（或键盘聚焦）时显示半透明遮罩「点击上传头像」。
-  - 登录画面输入用户名时，若匹配到已注册用户，自动显示该用户注册时上传的头像；否则显示默认蓝色头像。
-- **切换动画**：登录 / 注册画面以 300ms `ease` 横向滑动 + 淡入淡出切换，卡片本身位置、尺寸、高度保持不动；纯 CSS 实现。
-- **表单校验**：输入框下方显示红色小字提示（用户名 / 密码为空、用户名已存在、两次密码不一致等）。
-- **操作反馈**：
-  - 注册成功：自动切回登录画面并预填用户名，显示「注册成功」。
-  - 登录成功：显示「登录成功」，3 秒后自动消失。
-  - 登录失败：显示「用户名或密码错误」。
-- **极简文案**：静态界面不出现劝诱或解释性长句，底部切换链接仅保留小号蓝色文字「去注册」/「去登录」。
-- **响应式与无障碍**：适配窄屏；支持键盘操作与焦点样式；遵循 `prefers-reduced-motion` 降低动画。
-- **Docker 一键部署**：多阶段构建，Nginx 托管静态资源并支持 SPA 路由回退。
+## 功能
+
+### 账号与鉴权（真实后端）
+
+- **注册**：同一张卡片内切换，圆形头像（可选上传，≤ 1.5MB，仅 JPEG / PNG / GIF / WebP，按文件魔数校验）、用户名、设置密码、确认密码；提交 `multipart/form-data`，**注册成功即登录**（自动下发会话与设备 Cookie）。
+- **登录**：用户名 + 密码；错误统一返回 401，同一用户名 15 分钟内失败 ≥ 5 次返回 429 限速（带 `Retry-After: 900`）。输入用户名时自动查询已注册用户头像用于识别（仅登录页显示，不提供上传；上传入口在注册页）。
+- **登出**：删除服务端会话并清除 `wt_session` Cookie，保留受信设备 Cookie；即使后端登出失败，前端也回到登录画面。
+- **会话恢复**：挂载时请求 `GET /api/auth/me`，刷新页面或重启容器不会掉登录；会话有效期 90 天，剩余不足 30 天时自动滑动续期并重发 Cookie。
+- **受信设备免密切换**：`POST /api/auth/switch`；注册 / 密码登录成功会签发或续期 365 天 `wt_device` Cookie，受信设备上可直接切换到其他已存在用户而无需密码（`WT_TRUSTED_SWITCH=off` 可关闭）。
+- **头像**：登录画面 / 头像菜单均从 `/api/avatars/{file}` 加载真实上传的头像；无头像时显示默认蓝色圆形 + 白色 person 图标。
+- **表单与交互**：登录 / 注册以横向滑动 + 淡入淡出切换，字段下方显示红色校验提示，支持键盘操作与 `prefers-reduced-motion`。
+
+后端接口、Cookie 策略、数据库表结构与错误码详见 [`docs/backend.md`](docs/backend.md)。
+
+### 主应用（Tracker 工作台）
+
+- **图标化侧边栏**（桌面端宽 60px）：
+  - 每个 tracker 显示为带主题色的圆点 tab；悬停约 300ms 后在右侧显示名称提示卡片。
+  - **右键 tab** 打开编辑弹层，可修改标题、颜色与 Daily scale（保存后保留历史记录）。
+  - 底部为新建（`+`）与 Manage 按钮；点击 Manage 进入管理模式：tab **抖动**、叠加删除徽标，整张卡片覆盖**全局灰暗遮罩**聚焦 tab，点击删除徽标（带移除动画）删除对应 tracker；再点对勾或按 Esc 退出。Manage 模式下不响应右键编辑与切换 tab。
+- **新建 / 编辑弹层**：标题、14 个 Catppuccin Latte 彩色色板、Daily scale 三档单选；标题为空时禁用提交；点击遮罩或按 Esc 关闭。
+- **月历**：
+  - 周一起始的 42 格月视图，支持上 / 下月切换；切换月份时若目标月包含今天则选中今天，否则选中该月 1 号；未来日期不可选。
+  - 今日数字加粗，并以字体颜色表示今日频次；**选中态**由独立的描边环表达，与热力填充状态相互正交。
+  - 4 档热力：以 tracker 主题色与 Latte base 按 25% / 50% / 75% / 100% 混色；0 次无色；只影响显示，不截断原始次数。
+  - **Daily scale 三档**：
+    - Light：`1 · 2 · 3 · 4+`
+    - Standard（默认）：`1–3 · 4–7 · 8–11 · 12+`
+    - Frequent：`1–5 · 6–11 · 12–19 · 20+`
+  - 底部 `+1` / `−1` 调整选中日期次数（最低为 0），右侧显示当前选中日期的大号次数；切换刻度后历史颜色按新档位自动重算。
+- **右下角头像菜单**：
+  - `Switch user`：拉取 `/api/users` 并免密切换当前用户（受信设备策略）。
+  - `Settings`：当前为占位菜单项，暂无功能。
+  - `Manage tabs`：进入侧边栏管理模式。
+  - `Sign out`：登出并回到登录画面。
+- **布局**：桌面端主卡片固定 560px 高（矮屏由视口高度收口）；侧边栏与主区域在桌面端隐藏滚动条，仍可用滚轮 / 触控滚动；小屏（≤ 680px）自动改为上下布局。
+- **文案**：界面全部为英文，代码注释与文档为中文。
+
+### 设计体系
+
+- **配色**：完整 Catppuccin Latte 色板（26 色）CSS 变量，主色为 Latte Blue `#1e66f5`，浅色背景 `base / mantle / crust`。
+- **字体**：
+  - 西文 / 中文：**Inter Variable** + **Noto Sans SC Variable**，自托管于 `public/fonts/`，由 `src/fonts.css` 声明，运行时零外部字体请求；详见 [`docs/fonts.md`](docs/fonts.md)。
+  - 数字：**Nunito Variable**（通过 `@fontsource-variable/nunito` 打包自托管），用于日历打卡数字。
+  - 以上均为可变字重、SIL OFL 1.1 许可，`font-synthesis: none` 避免伪加粗。
+- **样式**：原生 CSS（无 UI 库、无 Tailwind、无动画库）。
 
 ## 技术栈
 
@@ -27,10 +57,12 @@
 | --- | --- |
 | 前端框架 | React 19 + TypeScript 7 |
 | 构建工具 | Vite 8（`@vitejs/plugin-react`） |
-| 样式与动画 | 原生 CSS（无 UI 库、无动画库、无 Tailwind） |
-| 运行时依赖 | 仅 `react`、`react-dom` |
-| 开发依赖 | `vite`、`typescript`、`@vitejs/plugin-react`，以及 React 类型声明 `@types/react`、`@types/react-dom`（仅编译期使用，无运行时代码） |
-| 部署 | Docker 多阶段构建：`node:20-alpine` → `nginx:alpine` |
+| 前端运行时依赖 | `react`、`react-dom`、`@fontsource-variable/nunito` |
+| 样式与字体 | 原生 CSS；Catppuccin Latte 变量；自托管 Inter / Noto Sans SC / Nunito Variable |
+| 后端 | Go 1.23+、`chi/v5`、`modernc.org/sqlite`（纯 Go，免 CGO）、`golang.org/x/crypto/argon2` |
+| 鉴权 | Argon2id 密码哈希、HttpOnly Cookie 会话（90 天滑动续期）、受信设备 Cookie（365 天）、内存登录限速、CSRF 主机校验 |
+| 数据存储 | SQLite（`/data/web-tracking.db`，WAL）+ 头像文件（`/data/avatars/`），挂载具名卷 `web-tracking-data` |
+| 部署 | Docker Compose 双服务；前端多阶段 `node:20-alpine` → `nginx:alpine`，后端 `golang:1.23-alpine` → `alpine:3.20` |
 
 > Vite 8 要求 Node.js `^20.19.0 || >=22.12.0`；本地开发与 `node:20-alpine` 构建镜像均需满足该版本要求。
 
@@ -38,39 +70,65 @@
 
 ```text
 web-tracking/
+├── api/
+│   ├── main.go                     # 入口、路由注册、优雅退出、后台过期清理
+│   ├── config.go                   # 环境变量配置（WT_*）
+│   ├── db.go                       # SQLite 连接、建表、用户 / 会话 / 设备数据访问
+│   ├── auth.go                     # 随机 token、Argon2id 哈希与校验、登录限速器
+│   ├── middleware.go               # CSRF、requireSession、Cookie 读写、JSON 辅助
+│   ├── handlers.go                 # 注册 / 登录 / 登出 / 切换 / 用户 / 头像接口
+│   ├── go.mod
+│   ├── go.sum
+│   └── Dockerfile                  # Go 多阶段构建：golang:1.23-alpine → alpine:3.20
+├── docs/
+│   ├── backend.md                  # 后端接口、表结构、Cookie、环境变量与安全说明
+│   ├── fonts.md                    # 自托管字体方案、许可与同步流程
+│   └── scale-research.md           # Daily scale 三档阈值调研与文案
 ├── public/
-│   └── favicon.svg                 # 站点图标（蓝底白色 person）
+│   ├── favicon.svg                 # 站点图标（蓝底白色 person）
+│   └── fonts/                      # 自托管 Inter / Noto Sans SC woff2 与 OFL 许可证
+├── scripts/
+│   └── sync-fonts.mjs              # 字体同步与 src/fonts.css 生成脚本
 ├── src/
 │   ├── components/
-│   │   └── AvatarUploader.tsx      # 头像上传：圆形预览、遮罩、隐藏 file input、FileReader
+│   │   ├── app/
+│   │   │   ├── AppView.tsx         # 工作台状态、tracker CRUD、打卡调整、Manage
+│   │   │   ├── Sidebar.tsx         # 图标化侧边栏、悬停提示、右键编辑、删除徽标
+│   │   │   ├── Calendar.tsx        # 周一起始月历、热力格、+1/−1 与大数字
+│   │   │   ├── NewTrackerPopover.tsx # 新建 / 编辑弹层（标题、颜色、Daily scale）
+│   │   │   └── AvatarMenu.tsx      # 头像菜单、Switch user、Manage tabs、Sign out
+│   │   ├── auth/
+│   │   │   └── AuthView.tsx        # 登录 / 注册双 pane、校验、提示、头像联动
+│   │   └── AvatarUploader.tsx      # 头像展示 / 上传预览（注册页使用）
 │   ├── lib/
-│   │   └── userStore.ts            # 用户数据层（当前为 localStorage 模拟）
-│   ├── App.tsx                     # 登录 / 注册画面、校验、提示与切换逻辑
-│   ├── index.css                   # 全部样式、过渡动画与响应式规则
-│   ├── main.tsx                    # React 入口
+│   │   ├── api.ts                  # 后端 API 封装（apiFetch、ApiError、鉴权与用户接口）
+│   │   ├── color.ts                # Catppuccin Latte 混色与 Daily scale 档位计算
+│   │   └── trackerStore.ts         # Tracker 数据层（当前为 localStorage，按用户名隔离）
+│   ├── fonts.css                   # 自托管字体 @font-face 与字体栈（脚本生成）
+│   ├── index.css                   # 全部样式、动画、响应式与主题变量
+│   ├── App.tsx                     # 顶层状态机：会话恢复 / 登录 / 注册 / 主应用
+│   ├── main.tsx                    # React 入口与样式导入
 │   └── vite-env.d.ts               # Vite 类型引用
 ├── .dockerignore
 ├── .gitignore
-├── Dockerfile                      # 多阶段构建：Node 构建 → Nginx 运行
-├── docker-compose.yml              # 单服务，3000:80，restart: unless-stopped
+├── Dockerfile                      # 前端多阶段构建：Node 构建 → Nginx 运行
+├── docker-compose.yml              # 双服务：api 与 web-tracking，具名卷持久化
 ├── index.html
-├── nginx.conf                      # SPA try_files 回退，监听 80
-├── package-lock.json
+├── nginx.conf                      # 静态资源、SPA 回退、/api 反代、长缓存
 ├── package.json
-├── README.md
+├── package-lock.json
 ├── tsconfig.json
-└── vite.config.ts
+├── vite.config.ts                  # Vite 插件与 /api → 127.0.0.1:8081 开发代理
+└── README.md
 ```
 
 ## 本地开发
 
-前置条件：Node.js `^20.19.0 || >=22.12.0`、npm。
+前置条件：Node.js `^20.19.0 || >=22.12.0`、npm、Go 1.23+。
 
 ```bash
-# 安装依赖
+# 前端：安装依赖并启动开发服务器（默认 http://localhost:5173）
 npm install
-
-# 启动开发服务器（默认 http://localhost:5173）
 npm run dev
 
 # 类型检查并构建生产包（输出到 dist/）
@@ -79,6 +137,20 @@ npm run build
 # 本地预览生产包
 npm run preview
 ```
+
+后端单独启动（在 `api/` 目录下执行）：
+
+```bash
+cd api
+
+# 需 Go 1.23+；数据默认写入 ./data（SQLite 与 avatars/）
+WT_DATA_DIR=./data go run .
+
+# 若通过前端 Vite 开发服务器访问，需监听 8081（vite.config.ts 已将 /api 代理到 127.0.0.1:8081）
+WT_DATA_DIR=./data WT_LISTEN_ADDR=127.0.0.1:8081 go run .
+```
+
+`api` 默认监听 `:8080`（可通过 `WT_LISTEN_ADDR` 修改）；Vite 开发服务器会把 `/api` 原样代理到 `http://127.0.0.1:8081`，与生产 Nginx 行为一致，且不改写 `Host` 以通过后端 CSRF 主机校验。
 
 在 WSL 中开发时，如果 Windows 浏览器无法直接访问 `http://localhost:5173`，可让 Vite 监听所有网卡后使用 WSL IP 访问：
 
@@ -102,10 +174,19 @@ Compose 包含两个服务：
 
 | 服务 | 容器名 | 说明 |
 | --- | --- | --- |
-| `web-tracking` | `web-tracking` | Nginx 托管前端静态资源（宿主机 `3000:80`），并把 `/api/` 同源反代到 `api:8080` |
+| `web-tracking` | `web-tracking` | Nginx 托管前端静态资源（宿主机 `3000:80`），并把 `/api/` 同源反代到 `api:8080`（`client_max_body_size 2m`） |
 | `api` | `web-tracking-api` | Go 后端（鉴权、会话、SQLite、头像存储），不直接暴露到局域网，仅绑定 `127.0.0.1:8081:8080` 供本机调试 |
 
 `web-tracking` 通过 `depends_on` 等待 `api` 健康检查通过后启动；后端接口、Cookie 策略与环境变量详见 [`docs/backend.md`](docs/backend.md)。
+
+后端环境变量（`docker-compose.yml` 中已显式配置，按需修改）：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `WT_DATA_DIR` | `/data` | 数据根目录；SQLite 为 `{WT_DATA_DIR}/web-tracking.db`，头像为 `{WT_DATA_DIR}/avatars/` |
+| `WT_LISTEN_ADDR` | `:8080` | HTTP 监听地址，容器内一般无需修改 |
+| `WT_SECURE_COOKIES` | `off` | 设为 `on` 时 Cookie 带 `Secure` 属性，仅 HTTPS 部署时开启 |
+| `WT_TRUSTED_SWITCH` | `on` | 设为 `off` 时禁用受信设备免密切换；公网暴露时建议关闭 |
 
 ```bash
 # 查看运行状态与日志
@@ -139,7 +220,7 @@ docker compose up -d
 # 仅停止容器（保留容器，可用 docker compose start 恢复）
 docker compose stop
 
-# 停止并移除容器与默认网络（不删除源码、本地镜像和数据卷 web-tracking-data）
+# 停止并移除容器与默认网络（不删除源码、本地镜像和数据卷 web-tracking_web-tracking-data）
 docker compose down
 ```
 
@@ -151,6 +232,8 @@ docker compose down
 
 - `web-tracking.db`（含 WAL 文件）：SQLite 数据库，保存账号、会话与受信设备；
 - `avatars/`：用户上传的头像文件。
+
+> 注意：tracker 打卡数据**不在**该数据卷中，而保存在各浏览器自己的 `localStorage`（`wt_trackers`）。
 
 `docker compose down` 不会删除该数据卷，但 `docker compose down -v` 或手动 `docker volume rm` 会永久删除账号与头像。备份 / 恢复前先停止 `api`，确保 SQLite 数据一致：
 
@@ -317,34 +400,38 @@ docker ps --filter name=web-tracking
 
 > 提醒：在 WSL 中执行 `wsl --shutdown` 会停止 WSL 及其中运行的容器；重新进入后 `restart: unless-stopped` 会将未手动停止的容器拉起。如果此前执行过 `docker compose stop` 或 `docker compose down`，需要重新 `docker compose up -d`。
 
-## 数据模拟与实现约定
+## 数据与安全
 
-- **存储位置**：`localStorage` 键名 `wt_users`，内容为数组：
+### 数据存储现状
 
-  ```json
-  [
-    {
-      "username": "alice",
-      "password": "123456",
-      "avatar": "data:image/png;base64,..."
-    }
-  ]
-  ```
+| 数据 | 存储位置 | 说明 |
+| --- | --- | --- |
+| 账号、密码哈希、头像文件名 | 服务端 SQLite `users` 表 | 真实持久化，位于数据卷 `web-tracking_web-tracking-data` |
+| 登录会话（`sessions`）、受信设备（`devices`） | 服务端 SQLite 对应表 | 重启容器 / 刷新页面后仍有效；每小时清理过期记录 |
+| 头像文件 | 数据卷内 `/data/avatars/{userId}.{ext}` | 服务端校验魔数与大小，原子写入 |
+| Tracker 与每日打卡次数 | **浏览器 `localStorage`**，键名 `wt_trackers` | **唯一遗留模拟项**；按用户名隔离，结构为 `{ [username]: Tracker[] }`；换浏览器、清站点数据或换域名/端口会丢失 |
 
-  未上传头像时 `avatar` 为 `null`。
-- **重置本地账号**：在浏览器开发者工具 Console 中执行 `localStorage.removeItem('wt_users')`，或在 Application → Local Storage 中删除该键。数据保存在浏览器端，重建 Docker 容器不会丢失；清除站点数据、更换端口或域名后会视为全新环境。
-- **用户名规则**：提交时去除首尾空格，精确匹配且区分大小写。密码不区分首尾空格以外不做处理（原样保存与比对）。
-- **头像限制**：仅接受 `image/*`，单张不超过 1.5MB，避免 dataURL 过快占满 `localStorage`；读取失败或存储空间不足会在卡片内提示。
-- **登录页头像上传**：登录页同样可以点击头像选择本地图片，但只作为本次登录画面的临时预览，不会写入账号；一旦修改用户名，头像重新按「匹配账号头像 → 默认蓝色头像」规则显示。
-- **登录按钮**：按界面规格在密码框下方保留了撑满卡片宽度的蓝色主按钮「登 录」。它是明确的主操作入口，点击按钮或按 Enter 均可提交，没有省略成仅靠回车触发。
-- **按钮与链接间距**：按钮与底部链接之间预留了一行提示区域，提示出现或消失时卡片高度不跳动。
-- **切换链接**：底部仅使用小号蓝色文字「去注册」/「去登录」，不使用解释性长句。
-- **安全说明**：当前为纯前端模拟，密码以明文保存在 `localStorage`，**仅用于本地界面演示，请勿用于公网或真实账号**。真实鉴权后端将在后续迭代接入，相关位置已在 `src/App.tsx`、`src/lib/userStore.ts`、`src/components/AvatarUploader.tsx` 中用 `TODO` 注释标明。
+重置本地 tracker 数据：在浏览器开发者工具 Console 执行 `localStorage.removeItem('wt_trackers')`，或在 Application → Local Storage 中删除该键。
+
+服务端数据重置：`docker compose down && docker volume rm web-tracking_web-tracking-data`（会永久删除账号、会话与头像）。
+
+### 安全说明
+
+- **部署定位**：个人 / 家庭内网使用。`/api/users`、`/api/users/{name}` 会公开用户名与头像，用于登录页头像联动与切换用户，请勿直接用于不可信的多租户或公网环境。
+- **公网暴露建议**：
+  1. 通过支持 HTTPS 的反向代理终止 TLS，并设置 `WT_SECURE_COOKIES=on`（Cookie 带 `Secure`）；
+  2. 设置 `WT_TRUSTED_SWITCH=off` 关闭受信设备免密切换（当前无 PIN 码；任何持有受信设备 Cookie 的浏览器都可免密切换任意账号）；
+  3. 增加访问控制（VPN、IP 白名单、Basic Auth 等）。
+- **密码**：Argon2id（`time=3`、`memory=64MB`、`threads=2`、随机盐 16 字节），仅存 PHC 哈希；登录失败统一 401，对不存在用户执行 dummy 哈希降低用户名枚举与时序泄漏。
+- **会话与 Cookie**：`wt_session` / `wt_device` 为 256 bit 随机 token，`HttpOnly; SameSite=Lax; Path=/`，`Secure` 由 `WT_SECURE_COOKIES` 控制；token 明文存于 SQLite 数据卷，需保护好宿主机与备份文件。
+- **登录限速**：同一用户名 15 分钟内失败 ≥ 5 次返回 429（`Retry-After: 900`）；计数存于内存，容器重启后清零，且仅按用户名维度、不防分布式暴力破解。
+- **CSRF 防护**：`SameSite=Lax` + 全局中间件对 `/api` 下 `POST/PUT/PATCH/DELETE` 比较 `Origin`（或 `Referer`）与 `Host` 的主机名（忽略端口），不一致返回 403；未启用 CORS 头。
+- **头像安全**：仅接受 JPEG / PNG / GIF / WebP 文件魔数，拒绝 SVG；文件名仅允许 `{数字}.{扩展名}` 防路径穿越；响应带 `X-Content-Type-Options: nosniff` 与一年强缓存；Go 侧 1.5MB、Nginx 侧请求体 2m 双重限制。
 
 ## 后续规划
 
-1. **真实鉴权后端**：新增 API 服务，提供注册、登录、退出、当前用户接口；密码使用 Argon2 / bcrypt 哈希；使用 HttpOnly Cookie 会话或短期 Token；加入登录限流与 CSRF 防护。
-2. **数据库**：先以 SQLite 单文件数据库适配个人部署，后续可平滑迁移到 PostgreSQL；用户表存储用户名唯一索引、密码哈希、头像地址与创建时间。
-3. **头像上传服务化**：改为上传文件接口，由服务端校验类型与大小、压缩裁切并保存到持久化卷或对象存储，返回可访问 URL；前端不再保存 dataURL 到 localStorage。
-4. **登录态与页面路由**：加入受保护的应用主页、路由守卫、退出登录与「记住我」；根据会话决定是否可进入后续追踪功能。
-5. **部署增强**：后端与数据库纳入 Docker Compose；持久化卷、健康检查、HTTPS 反向代理、备份与环境变量模板；补充前端与接口自动化测试。
+1. **Trackers 迁至后端**：在 SQLite 新增 trackers / records 表与 `/api/trackers` 系列接口（`GET/POST /api/trackers`、`PATCH/DELETE /api/trackers/:id`、`PUT /api/trackers/:id/records`），按会话用户隔离，替换 `src/lib/trackerStore.ts` 的 localStorage 实现，使打卡数据跨浏览器持久化。
+2. **管理员用户管理**：齿轮按钮进入用户管理（增删用户、重置密码等），替代当前占位的 `Settings` 菜单项。
+3. **Settings 页面**：补齐账号与偏好设置入口。
+4. **头像处理**：服务端压缩、居中裁切、生成缩略图 / WebP，并提供头像更新接口与缓存失效策略。
+5. **HTTPS**：补齐 TLS 反向代理配置模板，配合 `WT_SECURE_COOKIES=on`；公网场景进一步考虑切换用户 PIN / 二次验证、限速持久化与按 IP 限速。
