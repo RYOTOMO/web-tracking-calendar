@@ -687,7 +687,11 @@ button {
   display: flex;
   width: 760px;
   max-width: 100%;
-  min-height: 528px;
+  /* 桌面端固定卡片高度（模拟桌面应用窗口）；矮屏幕由 max-height 收口，避免超出视口。 */
+  height: 560px;
+  max-height: calc(100vh - 88px);
+  max-height: calc(100dvh - 88px);
+  min-height: 0;
   border: 1px solid var(--ctp-surface0);
   border-radius: 16px;
   background-color: var(--ctp-base);
@@ -723,6 +727,8 @@ button {
   align-items: center;
   width: 60px;
   min-width: 0;
+  /* 允许侧边栏在固定高度的卡片内收缩，由 .sidebar-tabs 自身滚动而不是撑高卡片。 */
+  min-height: 0;
   border-radius: 15px 0 0 15px;
   background-color: var(--ctp-mantle);
 }
@@ -986,7 +992,10 @@ button {
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  /* 固定高度卡片内的主区兜底：正常高度无滚动条，极矮屏幕时主区自行滚动。 */
+  min-height: 0;
   padding: 24px;
+  overflow-y: auto;
 }
 
 .app-empty {
@@ -1860,6 +1869,38 @@ button {
   cursor: not-allowed;
 }
 
+/* ---------- 桌面端自定义细滚动条（仅侧边栏列表与主区） ---------- */
+
+@media (width > 680px) {
+  .sidebar-tabs,
+  .app-main {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ctp-surface1) transparent;
+  }
+
+  .sidebar-tabs::-webkit-scrollbar,
+  .app-main::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .sidebar-tabs::-webkit-scrollbar-track,
+  .app-main::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .sidebar-tabs::-webkit-scrollbar-thumb,
+  .app-main::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background-color: var(--ctp-surface1);
+  }
+
+  .sidebar-tabs::-webkit-scrollbar-thumb:hover,
+  .app-main::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ctp-surface2);
+  }
+}
+
 /* ---------- 主应用小屏适配 ---------- */
 
 @media (max-width: 680px) {
@@ -1867,6 +1908,8 @@ button {
     flex-direction: column;
     width: 100%;
     max-width: 520px;
+    height: auto;
+    max-height: none;
     min-height: 0;
   }
 
@@ -1913,6 +1956,7 @@ button {
   .app-main {
     min-height: 480px;
     padding: 20px;
+    overflow-y: visible;
   }
 
   .avatar-dock {

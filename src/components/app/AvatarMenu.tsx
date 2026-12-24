@@ -61,6 +61,7 @@ export default function AvatarMenu({
   onManageTabs,
 }: AvatarMenuProps) {
   const dockRef = useRef<HTMLDivElement>(null)
+  const switcherRef = useRef<HTMLDivElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const switcherRequestRef = useRef(0)
 
@@ -71,7 +72,8 @@ export default function AvatarMenu({
   const [switcherError, setSwitcherError] = useState<string | null>(null)
   const [pendingUsername, setPendingUsername] = useState<string | null>(null)
 
-  // 点击头像与菜单之外的区域时关闭菜单。
+  // 外部关闭以 pointerdown 起点判断：只有按下发生在头像按钮与菜单之外才关闭；
+  // 在菜单内按下、拖到外部松开（或后续 click 落到公共祖先）不会关闭菜单。
   useEffect(() => {
     if (!open) return
 
@@ -299,10 +301,15 @@ export default function AvatarMenu({
         <div
           className="popover-backdrop"
           onPointerDown={(event) => {
-            if (event.target === event.currentTarget) closeSwitcher()
+            // 仅当按下起点位于用户选择器面板之外（backdrop 本身）时才关闭；
+            // 面板内（包括列表项）按下后拖到外部松开不会关闭。
+            if (!switcherRef.current?.contains(event.target as Node)) {
+              closeSwitcher()
+            }
           }}
         >
           <div
+            ref={switcherRef}
             className="user-switcher"
             role="dialog"
             aria-modal="true"

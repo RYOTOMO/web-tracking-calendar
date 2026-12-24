@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react'
 import type { Scale } from '../../lib/color'
 
@@ -61,6 +62,7 @@ export default function NewTrackerPopover({
     initialValues?.scale ?? DEFAULT_SCALE,
   )
   const inputRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const trimmedTitle = title.trim()
   const isEdit = mode === 'edit'
 
@@ -75,14 +77,18 @@ export default function NewTrackerPopover({
     onSubmit(trimmedTitle, selectedColor, scale)
   }
 
+  // 外部关闭只以「按下起点」为准：仅当 pointerdown 发生在面板之外（backdrop）时关闭。
+  // 在输入框内拖选文本、或面板内按下后拖到外部松开时，即使后续 click 落到 backdrop 上也不会关闭。
+  const handleBackdropPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!panelRef.current?.contains(event.target as Node)) {
+      onClose()
+    }
+  }
+
   return (
-    <div
-      className="popover-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
+    <div className="popover-backdrop" onPointerDown={handleBackdropPointerDown}>
       <div
+        ref={panelRef}
         className="new-tracker-popover"
         role="dialog"
         aria-modal="true"
