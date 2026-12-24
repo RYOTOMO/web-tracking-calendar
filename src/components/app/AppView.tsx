@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
 } from 'react'
 import type { Scale } from '../../lib/color'
 import {
@@ -36,6 +37,34 @@ type TrackerDialogState =
   | { mode: 'edit'; tracker: Tracker }
   | null
 
+type SlideDirection = 'next' | 'prev'
+
+/** 触摸横向滑动切换 tracker 的判定参数。 */
+const SWIPE_MIN_DISTANCE_PX = 70
+const SWIPE_DIRECTION_RATIO = 1.5
+
+interface SwipeGesture {
+  pointerId: number
+  startX: number
+  startY: number
+  /** pointerdown 时激活 tracker 在列表中的索引。 */
+  startIndex: number
+}
+
+/**
+ * 滑动过渡动画仅在手机端（≤680px）且未开启「减少动态效果」时启用；
+ * 桌面端返回 false，保持即时切换且不加动画类。
+ */
+function shouldAnimateTrackerSwitch(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return (
+    window.matchMedia('(max-width: 680px)').matches &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
 function createTrackerId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
@@ -62,10 +91,14 @@ export default function AppView({
   const [manageMode, setManageMode] = useState(false)
   const [trackerDialog, setTrackerDialog] = useState<TrackerDialogState>(null)
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false)
+  // 切换方向：滑动 / 点击 tab 切换时决定新内容的入场动画方向；null 表示不做动画。
+  const [slideDirection, setSlideDirection] = useState<SlideDirection | null>(null)
 
   // 异步删除回调与连续点击需要读取最新状态，用 ref 同步最新 trackers / active id。
   const trackersRef = useRef(trackers)
   const activeTrackerIdRef = useRef(activeTrackerId)
+  // 当前进行中的触摸滑动手势（只响应 pointerType === 'touch'）。
+  const swipeGestureRef = useRef<SwipeGesture | null>(null)
 
   useEffect(() => {
     trackersRef.current = trackers
@@ -83,6 +116,10 @@ export default function AppView({
     () => trackers.find((tracker) => tracker.id === activeTrackerId) ?? null,
     [trackers, activeTrackerId],
   )
+
+  useEffect(() => {
+    if (manageMode) swipeGestureRef.current = null
+  }, [manageMode])
 
   // Esc：优先关闭最上层浮层；没有浮层时退出 manage 模式。
   useEffect(() => {
@@ -146,7 +183,19 @@ export default function AppView({
   }, [onSignOut])
 
   const handleSelectTracker = useCallback((id: string) => {
+    const currentId = activeTrackerIdRef.current
+    if (id === currentId) return
+
+    const list = trackersRef.current
+    const oldIndex = list.findIndex((tracker) => tracker.id === currentId)
+    const newIndex = list.findIndex((tracker) => tracker.id === id)
+    if (newIndex < 0) return
+
+    // 点击顶部 tab 切换：新索引大 = next（从右滑入），新索引小 = prev（从左滑入）。
+    const direction: SlideDirection =
+      oldIndex >= 0 && newIndex > oldIndex ? 'next' : 'prev'
     activeTrackerIdRef.current = id
+    setSlideDirection(shouldAnimateTrackerSwitch() ? direction : null)
     setActiveTrackerId(id)
   }, [])
 
@@ -169,6 +218,7 @@ export default function AppView({
     trackersRef.current = next
     activeTrackerIdRef.current = tracker.id
     setTrackers(next)
+    setSlideDirection(null)
     setActiveTrackerId(tracker.id)
     setManageMode(false)
     setTrackerDialog(null)
@@ -218,6 +268,7 @@ export default function AppView({
       if (activeTrackerIdRef.current === id) {
         const nextActiveId = remaining[0]?.id ?? null
         activeTrackerIdRef.current = nextActiveId
+        setSlideDirection(null)
         setActiveTrackerId(nextActiveId)
       }
     },
@@ -254,9 +305,91 @@ export default function AppView({
     setTrackers(next)
   }
 
+  // ---------- 手机端触摸横向滑动切换 tracker ----------
+
+  const handleMainPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    // 只响应触摸；鼠标与桌面拖拽不参与。manage 模式由遮罩 / inert 拦截，这里再兜底一次。
+    if (event.pointerType !== 'touch' || manageMode || !event.isPrimary) return
+    if (swipeGestureRef.current) return
+
+    const list = trackersRef.current
+    if (list.length <= 1) return
+
+    const startIndex = list.findIndex(
+      (tracker) => tracker.id === activeTrackerIdRef.current,
+    )
+    if (startIndex < 0) return
+
+    swipeGestureRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startIndex,
+    }
+  }
+
+  const handleMainPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const gesture = swipeGestureRef.current
+    if (!gesture || event.pointerId !== gesture.pointerId) return
+    if (event.pointerType !== 'touch') return
+
+    const dx = event.clientX - gesture.startX
+    const dy = event.clientY - gesture.startY
+    // 纵向位移超过横向：判定为页面 / 列表滚动，取消本次手势。
+    if (Math.abs(dy) > Math.abs(dx)) {
+      swipeGestureRef.current = null
+    }
+  }
+
+  const handleMainPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
+    const gesture = swipeGestureRef.current
+    if (!gesture || event.pointerId !== gesture.pointerId) return
+    swipeGestureRef.current = null
+    if (event.pointerType !== 'touch') return
+
+    const dx = event.clientX - gesture.startX
+    const dy = event.clientY - gesture.startY
+    const absX = Math.abs(dx)
+    const absY = Math.abs(dy)
+
+    // 横向位移 ≥ 70px 且明显以横向为主（|dx| > 1.5×|dy|）才触发切换。
+    if (absX < SWIPE_MIN_DISTANCE_PX) return
+    if (absX <= SWIPE_DIRECTION_RATIO * absY) return
+
+    const list = trackersRef.current
+    if (list.length <= 1) return
+
+    // 向左滑 → 下一个（索引 +1，入场方向 next）；向右滑 → 上一个（索引 -1，入场方向 prev）。
+    const step = dx < 0 ? 1 : -1
+    const targetIndex = gesture.startIndex + step
+    const target = list[targetIndex]
+    // 两端不循环：越界直接忽略，不切换也不播放动画。
+    if (!target || target.id === activeTrackerIdRef.current) return
+
+    activeTrackerIdRef.current = target.id
+    setSlideDirection(
+      shouldAnimateTrackerSwitch() ? (step === 1 ? 'next' : 'prev') : null,
+    )
+    setActiveTrackerId(target.id)
+  }
+
+  const handleMainPointerCancel = (event: ReactPointerEvent<HTMLElement>) => {
+    const gesture = swipeGestureRef.current
+    if (gesture && event.pointerId === gesture.pointerId) {
+      swipeGestureRef.current = null
+    }
+  }
+
   const mainStyle: AppMainStyle | undefined = activeTracker
     ? { '--tab-color': activeTracker.color }
     : undefined
+
+  // 仅手机端且非 reduced-motion 时会设置 slideDirection，从而给 key 重新挂载的新内容加入场动画类。
+  const mainContentClass = `app-main-content${
+    activeTracker && slideDirection
+      ? ` slide-in-${slideDirection === 'next' ? 'right' : 'left'}`
+      : ''
+  }`
 
   return (
     <main className="page app-page">
@@ -272,26 +405,37 @@ export default function AppView({
           onOpenNewTracker={handleOpenNewTracker}
         />
 
-        <section className="app-main" style={mainStyle} inert={manageMode}>
-          {activeTracker ? (
-            <Calendar
-              tracker={activeTracker}
-              selectedDate={selectedDate}
-              onSelectDate={setSelectedDate}
-              onAdjust={handleAdjust}
-            />
-          ) : (
-            <div className="app-empty">
-              <p className="app-empty-text">No trackers yet</p>
-              <button
-                type="button"
-                className="app-empty-button"
-                onClick={handleOpenNewTracker}
-              >
-                Create one
-              </button>
-            </div>
-          )}
+        <section
+          className="app-main"
+          style={mainStyle}
+          inert={manageMode}
+          onPointerDown={handleMainPointerDown}
+          onPointerMove={handleMainPointerMove}
+          onPointerUp={handleMainPointerUp}
+          onPointerCancel={handleMainPointerCancel}
+        >
+          {/* key={activeTrackerId}：切换 tracker 时旧内容直接卸载，新内容在手机端按方向播放入场动画 */}
+          <div key={activeTrackerId ?? 'empty'} className={mainContentClass}>
+            {activeTracker ? (
+              <Calendar
+                tracker={activeTracker}
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+                onAdjust={handleAdjust}
+              />
+            ) : (
+              <div className="app-empty">
+                <p className="app-empty-text">No trackers yet</p>
+                <button
+                  type="button"
+                  className="app-empty-button"
+                  onClick={handleOpenNewTracker}
+                >
+                  Create one
+                </button>
+              </div>
+            )}
+          </div>
 
           <AvatarMenu
             username={username}

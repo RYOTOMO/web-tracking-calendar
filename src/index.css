@@ -996,6 +996,40 @@ button {
   min-height: 0;
   padding: 24px;
   overflow-y: auto;
+  /* 触摸时允许纵向滚动，横向手势交给 AppView 的 pointer 事件处理 */
+  touch-action: pan-y;
+}
+
+/* tracker 主内容的 key 包裹层：撑满主区，让 Calendar / count-area 继续吸收剩余高度并把按钮行压到底部 */
+.app-main-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 仅手机端（≤680px）启用的 tracker 切换入场动画：24px 位移 + 淡入，260ms ease-out */
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .app-empty {
@@ -1888,11 +1922,17 @@ button {
 /* ---------- 主应用小屏适配 ---------- */
 
 @media (max-width: 680px) {
+  /* 仅主应用页面：卡片上下左右几乎贴满视口（登录/注册的 .page 不受影响） */
+  .page.app-page {
+    padding: 8px;
+  }
+
   .app-card {
     flex-direction: column;
     width: 100%;
     max-width: 520px;
-    height: auto;
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
     max-height: none;
     min-height: 0;
   }
@@ -1938,14 +1978,45 @@ button {
   }
 
   .app-main {
-    min-height: 480px;
+    flex: 1;
+    min-height: 0;
     padding: 20px;
-    overflow-y: visible;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .app-main-content.slide-in-right {
+    animation: slide-in-right 260ms ease-out;
+  }
+
+  .app-main-content.slide-in-left {
+    animation: slide-in-left 260ms ease-out;
+  }
+
+  /* 手机端 +1/−1 更易点按：高度 46px、字号 16px；按钮行仍保持与头像同一水平中心线 */
+  .calendar-adjust {
+    height: 46px;
+    font-size: 16px;
   }
 
   .avatar-dock {
     right: 20px;
-    bottom: 22px;
+    bottom: 25px;
+  }
+}
+
+/* 超矮屏幕第二层保险：网格格子降为 36px、gap 4px（其余仍由 .app-main 的 overflow-y 兜底） */
+@media (max-width: 680px) and (max-height: 380px) {
+  .calendar-grid {
+    gap: 4px;
+  }
+
+  .calendar-weekdays {
+    gap: 4px;
+  }
+
+  .calendar-cell {
+    height: 36px;
   }
 }
 
@@ -1971,6 +2042,7 @@ button {
   .sidebar-tab-wrap.is-managing .sidebar-tab,
   .sidebar-tab-wrap.is-removing .sidebar-tab,
   .sidebar-tooltip,
+  .app-main-content,
   .avatar-menu,
   .popover-backdrop,
   .new-tracker-popover,
