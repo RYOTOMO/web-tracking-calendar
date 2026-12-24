@@ -401,10 +401,10 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
                 <div className="footer-meta">
                   <p className="footer-tagline">– Quick jump –</p>
                   <div className="footer-icons">
-                    {/* TODO: 替换为真实链接（GitHub 占位地址） */}
+                    {/* GitHub 仓库主页 */}
                     <a
                       className="footer-icon-link"
-                      href="https://github.com/"
+                      href="https://github.com/RYOTOMO/web-tracking-calendar"
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label="GitHub"
@@ -475,10 +475,10 @@ export default function AuthView({ onSignedIn, onModeChange }: AuthViewProps) {
                       </span>
                     </a>
 
-                    {/* TODO: 替换为真实链接（GitHub 仓库 README 占位地址） */}
+                    {/* GitHub 仓库 README */}
                     <a
                       className="readme-badge"
-                      href="https://github.com/your-name/web-tracking#readme"
+                      href="https://github.com/RYOTOMO/web-tracking-calendar#readme"
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label="View README"
