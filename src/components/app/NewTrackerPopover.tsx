@@ -1,0 +1,181 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
+import type { Scale } from '../../lib/color'
+
+interface TrackerFormValues {
+  title: string
+  color: string
+  scale: Scale
+}
+
+interface NewTrackerPopoverProps {
+  /** create：新建 tracker；edit：右键编辑既有 tracker（预填 initialValues）。 */
+  mode: 'create' | 'edit'
+  initialValues?: TrackerFormValues
+  onClose: () => void
+  onSubmit: (title: string, color: string, scale: Scale) => void
+}
+
+/** 可选的 14 个 Catppuccin Latte 彩色（不含中性色）。 */
+const TRACKER_COLORS = [
+  { name: 'Rosewater', value: '#dc8a78' },
+  { name: 'Flamingo', value: '#dd7878' },
+  { name: 'Pink', value: '#ea76cb' },
+  { name: 'Mauve', value: '#8839ef' },
+  { name: 'Red', value: '#d20f39' },
+  { name: 'Maroon', value: '#e64553' },
+  { name: 'Peach', value: '#fe640b' },
+  { name: 'Yellow', value: '#df8e1d' },
+  { name: 'Green', value: '#40a02b' },
+  { name: 'Teal', value: '#179299' },
+  { name: 'Sky', value: '#04a5e5' },
+  { name: 'Sapphire', value: '#209fb5' },
+  { name: 'Blue', value: '#1e66f5' },
+  { name: 'Lavender', value: '#7287fd' },
+] as const
+
+const SCALE_OPTIONS: ReadonlyArray<{ value: Scale; name: string }> = [
+  { value: 'light', name: 'Light' },
+  { value: 'standard', name: 'Standard' },
+  { value: 'frequent', name: 'Frequent' },
+]
+
+const DEFAULT_COLOR = '#1e66f5'
+const DEFAULT_SCALE: Scale = 'standard'
+
+export default function NewTrackerPopover({
+  mode,
+  initialValues,
+  onClose,
+  onSubmit,
+}: NewTrackerPopoverProps) {
+  const [title, setTitle] = useState(initialValues?.title ?? '')
+  const [selectedColor, setSelectedColor] = useState(
+    initialValues?.color ?? DEFAULT_COLOR,
+  )
+  const [scale, setScale] = useState<Scale>(
+    initialValues?.scale ?? DEFAULT_SCALE,
+  )
+  const inputRef = useRef<HTMLInputElement>(null)
+  const trimmedTitle = title.trim()
+  const isEdit = mode === 'edit'
+
+  // 打开时自动聚焦标题输入框。
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!trimmedTitle) return
+    onSubmit(trimmedTitle, selectedColor, scale)
+  }
+
+  return (
+    <div
+      className="popover-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        className="new-tracker-popover"
+        role="dialog"
+        aria-modal="true"
+        aria-label={isEdit ? 'Edit tracker' : 'New tracker'}
+      >
+        <form onSubmit={handleSubmit}>
+          <div className="popover-field">
+            <label className="popover-label" htmlFor="new-tracker-title">
+              Title
+            </label>
+            <input
+              ref={inputRef}
+              id="new-tracker-title"
+              className="popover-input"
+              type="text"
+              name="title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              autoComplete="off"
+            />
+          </div>
+
+          <div className="popover-field">
+            <span className="popover-label" id="new-tracker-color-label">
+              Color
+            </span>
+            <div
+              className="color-picker"
+              role="group"
+              aria-labelledby="new-tracker-color-label"
+            >
+              {TRACKER_COLORS.map((color) => (
+                <button
+                  key={color.value}
+                  type="button"
+                  className="color-swatch"
+                  style={{ backgroundColor: color.value }}
+                  onClick={() => setSelectedColor(color.value)}
+                  aria-label={color.name}
+                  aria-pressed={selectedColor === color.value}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="popover-field">
+            <span className="popover-label" id="new-tracker-scale-label">
+              Daily scale
+            </span>
+            <div
+              className="scale-options"
+              role="radiogroup"
+              aria-labelledby="new-tracker-scale-label"
+            >
+              {SCALE_OPTIONS.map((option) => (
+                <label
+                  key={option.value}
+                  htmlFor={`new-tracker-scale-${option.value}`}
+                  className={`scale-option${scale === option.value ? ' is-selected' : ''}`}
+                >
+                  <input
+                    id={`new-tracker-scale-${option.value}`}
+                    className="scale-radio"
+                    type="radio"
+                    name="daily-scale"
+                    value={option.value}
+                    checked={scale === option.value}
+                    onChange={() => setScale(option.value)}
+                  />
+                  <span className="scale-name">{option.name}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="popover-actions">
+            <button
+              type="button"
+              className="popover-button popover-button--ghost"
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="popover-button popover-button--primary"
+              disabled={!trimmedTitle}
+            >
+              {isEdit ? 'Save' : 'Create'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

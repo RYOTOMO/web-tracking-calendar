@@ -1,0 +1,38 @@
+services:
+  api:
+    build: ./api
+    container_name: web-tracking-api
+    environment:
+      # 数据目录：SQLite 数据库 web-tracking.db 与 avatars/ 头像目录
+      WT_DATA_DIR: /data
+      # HTTPS 部署时改为 "on"（Cookie 带 Secure 属性，需配合 TLS 反代）
+      WT_SECURE_COOKIES: "off"
+      # 受信设备免密切换开关；公网暴露时建议改为 "off"
+      WT_TRUSTED_SWITCH: "on"
+    volumes:
+      - web-tracking-data:/data
+    # 仅绑定本机回环地址，便于本机/宿主机调试；局域网访问请统一走 web 容器（3000 端口）反代
+    ports:
+      - "127.0.0.1:8081:8080"
+    restart: unless-stopped
+    healthcheck:
+      # alpine 自带 busybox wget，无需额外安装 curl
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  web-tracking:
+    build: .
+    container_name: web-tracking
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  # 持久化卷：保存 SQLite 数据库与上传的头像；docker compose down 不会删除它
+  web-tracking-data:
