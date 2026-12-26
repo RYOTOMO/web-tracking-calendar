@@ -1192,11 +1192,13 @@ button {
 }
 
 .calendar-cell {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   height: 40px;
   padding: 0;
+  overflow: hidden;
   border: 0;
   border-radius: 10px;
   background-color: transparent;
@@ -1208,9 +1210,66 @@ button {
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition:
-    background-color 180ms ease,
+    background-color 200ms ease,
     box-shadow 180ms ease,
     color 180ms ease;
+}
+
+.calendar-cell-day {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  line-height: 1;
+}
+
+.calendar-cell-day--pulse {
+  animation: cell-day-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.calendar-cell-ripple {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--tab-color, var(--ctp-blue)) 46%, transparent) 0%,
+    transparent 70%
+  );
+  animation: cell-ripple 320ms ease-out both;
+}
+
+.calendar-cell-ripple--subtract {
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--ctp-overlay1) 44%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+@keyframes cell-day-pop {
+  0% {
+    transform: scale(0.86);
+  }
+  55% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cell-ripple {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
 }
 
 .calendar-cell--blank {
@@ -1248,12 +1307,90 @@ button {
 }
 
 .calendar-count {
+  display: inline-grid;
+  grid-template-areas: "count";
+  align-items: center;
+  justify-items: end;
+  height: 24px;
+  overflow: hidden;
   color: var(--ctp-text);
   font-family: "Nunito Variable", var(--font-sans);
   font-size: 20px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+}
+
+.calendar-count-digit {
+  grid-area: count;
+  display: block;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 滚出的旧数字常态透明，避免 reduced-motion 下与新数字重叠 */
+.calendar-count-digit--out {
+  opacity: 0;
+}
+
+.calendar-count-digit--out.calendar-count-digit--up {
+  animation: count-out-up 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.calendar-count-digit--in.calendar-count-digit--up {
+  animation: count-in-up 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.calendar-count-digit--out.calendar-count-digit--down {
+  animation: count-out-down 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.calendar-count-digit--in.calendar-count-digit--down {
+  animation: count-in-down 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes count-out-up {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes count-in-up {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes count-out-down {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes count-in-down {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .calendar-cell--future {
@@ -1268,6 +1405,7 @@ button {
 }
 
 .calendar-controls {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1295,6 +1433,76 @@ button {
     transform 150ms ease;
 }
 
+.calendar-adjust-label {
+  display: inline-block;
+  line-height: 1;
+}
+
+.calendar-adjust-label--tap {
+  animation: adjust-tap 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* 浮字层放在按钮外，避免 −1 到 0 后按钮 disabled 的 opacity 影响浮字 */
+.calendar-adjust-floats {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.calendar-adjust-float {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  color: var(--tab-color, var(--ctp-blue));
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  animation: adjust-float 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.calendar-adjust-float--add {
+  left: calc(25% - 2.5px);
+}
+
+.calendar-adjust-float--subtract {
+  right: calc(25% - 2.5px);
+  color: var(--ctp-subtext0);
+}
+
+@keyframes adjust-tap {
+  0% {
+    transform: scale(0.92);
+  }
+  55% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes adjust-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.92);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -2px) scale(1);
+  }
+  70% {
+    opacity: 0.9;
+    transform: translate(-50%, -11px) scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(1.04);
+  }
+}
+
 .calendar-adjust--add {
   background-color: var(--tab-color, var(--ctp-blue));
   color: var(--ctp-base);
@@ -1314,7 +1522,7 @@ button {
 }
 
 .calendar-adjust:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.96);
 }
 
 .calendar-adjust:focus-visible {
@@ -2314,7 +2522,12 @@ button {
   .popover-backdrop,
   .new-tracker-popover,
   .user-switcher,
-  .settings-dialog {
+  .settings-dialog,
+  .calendar-adjust-label,
+  .calendar-adjust-float,
+  .calendar-count-digit,
+  .calendar-cell-day,
+  .calendar-cell-ripple {
     animation: none !important;
   }
 

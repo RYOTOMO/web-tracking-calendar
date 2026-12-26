@@ -293,17 +293,17 @@ export default function AppView({
     [username],
   )
 
-  const handleAdjust = (delta: 1 | -1) => {
+  const handleAdjust = (delta: 1 | -1): boolean => {
     const currentTrackers = trackersRef.current
     const tracker =
       currentTrackers.find(
         (item) => item.id === activeTrackerIdRef.current,
       ) ?? null
-    if (!tracker) return
+    if (!tracker) return false
 
     const currentCount = tracker.records[selectedDate] ?? 0
     const nextCount = Math.max(0, currentCount + delta)
-    if (nextCount === currentCount) return
+    if (nextCount === currentCount) return false
 
     const nextRecords = { ...tracker.records }
     if (nextCount === 0) {
@@ -317,10 +317,11 @@ export default function AppView({
     )
 
     // TODO(Go API)：PUT /api/trackers/:id/records，提交 { date: selectedDate, count: nextCount }。
-    if (!saveTrackers(username, next).ok) return
+    if (!saveTrackers(username, next).ok) return false
 
     trackersRef.current = next
     setTrackers(next)
+    return true
   }
 
   // ---------- 手机端触摸横向滑动切换 tracker ----------
