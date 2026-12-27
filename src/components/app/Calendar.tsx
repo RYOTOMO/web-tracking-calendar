@@ -9,7 +9,7 @@ import {
 import {
   levelColor,
   levelForCount,
-  levelTextColor,
+  pairedAccentColor,
   textColorForLevel,
 } from '../../lib/color'
 import { useI18n } from '../../lib/i18n'
@@ -29,8 +29,8 @@ interface VisibleMonth {
   month: number
 }
 
-/** 填充状态与「选中」正交：选中由额外的 calendar-cell--selected 类表达。 */
-type CellState = 'blank' | 'today' | 'heat' | 'past' | 'future'
+/** 填充状态与「选中」正交：选中由额外的 calendar-cell--selected 类表达；今日由独立点缀小点标识。 */
+type CellState = 'blank' | 'heat' | 'past' | 'future'
 
 const GRID_CELL_COUNT = 42
 
@@ -320,11 +320,11 @@ export default function Calendar({
           const countLabel = `${dayFormatter.format(date)}: ${count} ${count === 1 ? t('app.checkIn') : t('app.checkIns')}`
 
           let state: CellState
-          if (isToday) state = 'today'
-          else if (isFuture) state = 'future'
+          if (isFuture) state = 'future'
           else if (count > 0) state = 'heat'
           else state = 'past'
 
+          // 今天与普通格使用同一套热力填充与文字对比色逻辑。
           const heatStyle: CSSProperties | undefined =
             state === 'heat'
               ? {
@@ -333,11 +333,6 @@ export default function Calendar({
                 }
               : undefined
 
-          // 今天格：字体加粗 + 用字体颜色表示今天的频次（0 次保持原色 text）。
-          const todayStyle: CSSProperties | undefined =
-            state === 'today' && count > 0
-              ? { color: levelTextColor(tracker.color, level) }
-              : undefined
           const pulse =
             cellPulse && cellPulse.dateKey === dateKey && isSelected
               ? cellPulse
@@ -347,14 +342,14 @@ export default function Calendar({
             <button
               key={dateKey}
               type="button"
-              className={`calendar-cell calendar-cell--${state}${isSelected ? ' calendar-cell--selected' : ''}`}
+              className={`calendar-cell calendar-cell--${state}${isToday ? ' calendar-cell--today' : ''}${isSelected ? ' calendar-cell--selected' : ''}`}
               data-date={dateKey}
               disabled={isFuture}
               onClick={() => onSelectDate(dateKey)}
               aria-label={countLabel}
               aria-pressed={isSelected ? true : undefined}
               aria-current={isToday ? 'date' : undefined}
-              style={heatStyle ?? todayStyle}
+              style={heatStyle}
             >
               <span
                 key={pulse ? `day-${pulse.id}` : 'day'}
@@ -362,6 +357,13 @@ export default function Calendar({
               >
                 {day}
               </span>
+              {isToday ? (
+                <span
+                  className="calendar-cell-today-dot"
+                  style={{ backgroundColor: pairedAccentColor(tracker.color) }}
+                  aria-hidden="true"
+                />
+              ) : null}
               {pulse ? (
                 <span
                   key={`ripple-${pulse.id}`}

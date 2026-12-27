@@ -16,6 +16,54 @@ export const LATTE_TEXT = '#4c4f69'
 /** 容错色值：非法输入回退为 Latte blue，避免日历渲染中断。 */
 const FALLBACK_HEX = '#1e66f5'
 
+/**
+ * 可选 Catppuccin Latte 彩色（14 色，不含中性色）。
+ * 顺序即选择器 7 列 × 2 行的排布顺序；今日点缀色按“同列另一行”配对。
+ */
+export const TRACKER_COLORS = [
+  { name: 'Rosewater', value: '#dc8a78' },
+  { name: 'Flamingo', value: '#dd7878' },
+  { name: 'Pink', value: '#ea76cb' },
+  { name: 'Mauve', value: '#8839ef' },
+  { name: 'Red', value: '#d20f39' },
+  { name: 'Maroon', value: '#e64553' },
+  { name: 'Peach', value: '#fe640b' },
+  { name: 'Yellow', value: '#df8e1d' },
+  { name: 'Green', value: '#40a02b' },
+  { name: 'Teal', value: '#179299' },
+  { name: 'Sky', value: '#04a5e5' },
+  { name: 'Sapphire', value: '#209fb5' },
+  { name: 'Blue', value: '#1e66f5' },
+  { name: 'Lavender', value: '#7287fd' },
+] as const
+
+const PALETTE_COLUMNS = 7
+
+/**
+ * 今日日期点缀色（撞色）：在 7×2 色板中取与主题色同列另一行的颜色。
+ * 配对是对称的（A ↔ B）；色板外的自定义色值按 RGB 距离取最近色板的配对色。
+ */
+export function pairedAccentColor(color: string): string {
+  const target = hexToRgb(color)
+  const normalized = color.trim().toLowerCase()
+  let index = TRACKER_COLORS.findIndex((item) => item.value === normalized)
+
+  if (index === -1) {
+    let nearestDistance = Number.POSITIVE_INFINITY
+    TRACKER_COLORS.forEach((item, itemIndex) => {
+      const rgb = hexToRgb(item.value)
+      const distance =
+        (rgb.r - target.r) ** 2 + (rgb.g - target.g) ** 2 + (rgb.b - target.b) ** 2
+      if (distance < nearestDistance) {
+        nearestDistance = distance
+        index = itemIndex
+      }
+    })
+  }
+
+  return TRACKER_COLORS[(index + PALETTE_COLUMNS) % TRACKER_COLORS.length].value
+}
+
 /** 解析 #rgb / #rrggbb 为整数 RGB；非法值回退到 Latte blue。 */
 export function hexToRgb(hex: string): RGB {
   let value = hex.trim().replace(/^#/, '')
@@ -117,22 +165,4 @@ export function levelColor(color: string, level: number): string {
 /** 热力格文字色：档位 3-4 用 base，档位 0-2 用 text。 */
 export function textColorForLevel(level: number): string {
   return normalizeLevel(level) >= 3 ? LATTE_BASE : LATTE_TEXT
-}
-
-/**
- * 今天格数字的文字色：0 次由调用方保持原色（text）；
- * 有记录时按档位向主题色过渡——低档混入较多 text 保证可读，
- * 高档接近纯主题色。ratio：1=45%、2=65%、3=85%、4=100%。
- */
-const LEVEL_TEXT_RATIO: Record<1 | 2 | 3 | 4, number> = {
-  1: 0.45,
-  2: 0.65,
-  3: 0.85,
-  4: 1,
-}
-
-export function levelTextColor(color: string, level: number): string {
-  const normalized = normalizeLevel(level)
-  if (normalized === 0) return LATTE_TEXT
-  return mix(color, LATTE_TEXT, LEVEL_TEXT_RATIO[normalized as 1 | 2 | 3 | 4])
 }

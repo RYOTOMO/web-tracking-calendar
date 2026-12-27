@@ -5,7 +5,7 @@ import {
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import type { Scale } from '../../lib/color'
+import { TRACKER_COLORS, type Scale } from '../../lib/color'
 import { useI18n, type TKey } from '../../lib/i18n'
 
 interface TrackerFormValues {
@@ -21,24 +21,6 @@ interface NewTrackerPopoverProps {
   onClose: () => void
   onSubmit: (title: string, color: string, scale: Scale) => void
 }
-
-/** 可选的 14 个 Catppuccin Latte 彩色（不含中性色）。 */
-const TRACKER_COLORS = [
-  { name: 'Rosewater', value: '#dc8a78' },
-  { name: 'Flamingo', value: '#dd7878' },
-  { name: 'Pink', value: '#ea76cb' },
-  { name: 'Mauve', value: '#8839ef' },
-  { name: 'Red', value: '#d20f39' },
-  { name: 'Maroon', value: '#e64553' },
-  { name: 'Peach', value: '#fe640b' },
-  { name: 'Yellow', value: '#df8e1d' },
-  { name: 'Green', value: '#40a02b' },
-  { name: 'Teal', value: '#179299' },
-  { name: 'Sky', value: '#04a5e5' },
-  { name: 'Sapphire', value: '#209fb5' },
-  { name: 'Blue', value: '#1e66f5' },
-  { name: 'Lavender', value: '#7287fd' },
-] as const
 
 const SCALE_OPTIONS: ReadonlyArray<{ value: Scale; nameKey: TKey }> = [
   { value: 'light', nameKey: 'scale.light' },

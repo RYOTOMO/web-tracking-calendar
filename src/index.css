@@ -1281,16 +1281,28 @@ button {
   cursor: default;
 }
 
-/* hover 仅对可选中格生效；今天与已着色热力格保留自身填充 */
-.calendar-cell:not(:disabled):not(.calendar-cell--today):not(.calendar-cell--heat):hover {
+/* hover 仅对可选中且未着色的格子生效；已着色热力格保留自身填充 */
+.calendar-cell:not(:disabled):not(.calendar-cell--heat):hover {
   background-color: color-mix(in srgb, var(--ctp-crust) 50%, transparent);
 }
 
+/* 今天与普通格同样按热力着色；仅保留数字加粗 + 数字下方撞色小点作为今日标识 */
 .calendar-cell--today {
-  background-color: var(--ctp-surface0);
-  color: var(--ctp-text);
-  /* 今天数字加粗：今日标识 + 用字体颜色表达频次 */
   font-weight: 700;
+}
+
+.calendar-cell-today-dot {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  z-index: 2;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translateX(-50%);
+  /* 1px base 描边保证在深色热力填充上仍清晰可辨 */
+  box-shadow: 0 0 0 1px var(--ctp-base);
 }
 
 .calendar-cell--selected {
@@ -2490,6 +2502,12 @@ button {
 
   .calendar-cell {
     height: 36px;
+  }
+
+  .calendar-cell-today-dot {
+    bottom: 3px;
+    width: 3px;
+    height: 3px;
   }
 }
 
