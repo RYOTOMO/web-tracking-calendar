@@ -16,6 +16,7 @@ import {
 import Sidebar from './Sidebar'
 import NewTrackerPopover from './NewTrackerPopover'
 import Calendar, { getTodayKey } from './Calendar'
+import HeatmapCard from './HeatmapCard'
 import AvatarMenu from './AvatarMenu'
 import SettingsDialog from './SettingsDialog'
 import { useI18n } from '../../lib/i18n'
@@ -476,6 +477,9 @@ export default function AppView({
           aria-hidden="true"
         />
       </section>
+
+      {/* 主应用之外的独立 GitHub 风格热图卡片 */}
+      <HeatmapCard trackers={trackers} />
 
       {trackerDialog && (
         <NewTrackerPopover

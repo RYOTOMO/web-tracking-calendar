@@ -46,6 +46,14 @@
 - **布局**：桌面端主卡片固定 560px 高（矮屏由视口高度收口）；侧边栏与主区域在桌面端隐藏滚动条，仍可用滚轮 / 触控滚动；小屏（≤ 680px）自动改为上下布局。
 - **文案**：界面支持 English（默认）/ Deutsch / 日本語，切换即时生效；代码注释与文档为中文。
 
+### 独立热图卡片（GitHub 风格）
+
+- 位于主应用卡片之外的独立卡片（桌面端宽 760px，与主卡片左对齐），不占用主卡片高度。
+- 固定 53 周 × 7 天（周一起始）的贡献热图：顶部为本地化月份标签，左侧为 Mon / Wed / Fri（或对应语言）星期标签，右下方为 `Less → More` 5 级图例。
+- 数据按天聚合当前用户全部 tracker 的原始打卡次数（原始次数不截断，跨 tracker 相加）；若近一年没有任何真实记录，则使用确定性演示数据并显示 `Preview data` 标记，便于预览效果。
+- 4 档绿色热力由 Catppuccin Latte green 与 base 按 25% / 50% / 75% / 100% 混色；悬停单元格显示本地化日期与当日次数提示；未来日期不显示为可交互格。
+- 顶部标题显示近一年总次数（随 `+1` / `−1` 实时更新）；窄屏下热图在卡片内部横向滚动（隐藏滚动条），不撑宽页面。语言切换后标题、日期、月份、星期与图例同步本地化。
+
 ### 设计体系
 
 - **配色**：完整 Catppuccin Latte 色板（26 色）CSS 变量，主色为 Latte Blue `#1e66f5`，浅色背景 `base / mantle / crust`。
@@ -99,6 +107,7 @@ web-tracking/
 │   │   │   ├── AppView.tsx         # 工作台状态、tracker CRUD、打卡调整、Manage
 │   │   │   ├── Sidebar.tsx         # 图标化侧边栏、悬停提示、右键编辑、删除徽标
 │   │   │   ├── Calendar.tsx        # 周一起始月历、热力格、+1/−1 与大数字
+│   │   │   ├── HeatmapCard.tsx     # 主应用之外的独立 GitHub 风格热图卡片
 │   │   │   ├── NewTrackerPopover.tsx # 新建 / 编辑弹层（标题、颜色、Daily scale）
 │   │   │   ├── SettingsDialog.tsx  # Settings 弹层（General → Language，三语即时切换）
 │   │   │   └── AvatarMenu.tsx      # 头像菜单、Switch user、Settings、Manage tabs、Sign out
