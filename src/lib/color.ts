@@ -112,7 +112,7 @@ export type HeatLevel = 0 | 1 | 2 | 3 | 4
 export type Scale = 'light' | 'standard' | 'frequent'
 
 /** 刻度阈值表：数组为进入第 1~4 档的最小原始次数。 */
-export const SCALE_THRESHOLDS: Record<
+const SCALE_THRESHOLDS: Record<
   Scale,
   readonly [number, number, number, number]
 > = {

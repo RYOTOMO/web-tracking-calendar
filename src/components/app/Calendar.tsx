@@ -14,6 +14,9 @@ import {
 } from '../../lib/color'
 import { useI18n } from '../../lib/i18n'
 import type { Tracker } from '../../lib/trackerStore'
+import { HeatmapView } from './HeatmapView'
+
+export type CalendarViewMode = 'calendar' | 'heatmap'
 
 interface CalendarProps {
   tracker: Tracker
@@ -22,6 +25,10 @@ interface CalendarProps {
   onSelectDate: (dateKey: string) => void
   /** 应用一次打卡增减；仅在数据真实变化并保存成功时返回 true。 */
   onAdjust: (delta: 1 | -1) => boolean
+  /** 当前主视图：日历或内嵌热图。状态提升到 AppView，切换 tracker 不重置。 */
+  viewMode: CalendarViewMode
+  /** 在日历与热图视图之间切换。 */
+  onToggleViewMode: () => void
 }
 
 interface VisibleMonth {
@@ -120,6 +127,8 @@ export default function Calendar({
   selectedDate,
   onSelectDate,
   onAdjust,
+  viewMode,
+  onToggleViewMode,
 }: CalendarProps) {
   const { t, locale } = useI18n()
   const { monthFormatter, dayFormatter, weekdays } = useMemo(() => {
@@ -197,6 +206,7 @@ export default function Calendar({
       : null
 
   const handleAdjustClick = (delta: 1 | -1) => {
+    if (viewMode !== 'calendar') return
     const from = selectedCount
     const to = Math.max(0, from + delta)
     if (to === from) return
@@ -237,145 +247,193 @@ export default function Calendar({
   return (
     <div className="calendar">
       <div className="calendar-header">
-        <h2 className="calendar-title">{label}</h2>
-        <span className="calendar-tracker-title">{tracker.title}</span>
-        <div className="calendar-nav">
-          <button
-            type="button"
-            className="calendar-nav-button"
-            onClick={() => handleShiftMonth(-1)}
-            aria-label={t('app.prevMonth')}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              focusable="false"
+        <div
+          className={`calendar-header-side calendar-header-side--month${
+            viewMode === 'heatmap' ? ' is-hidden' : ''
+          }`}
+          aria-hidden={viewMode === 'heatmap'}
+          inert={viewMode === 'heatmap'}
+        >
+          <h2 className="calendar-title">{label}</h2>
+        </div>
+        <button
+          type="button"
+          className={`calendar-tracker-toggle${
+            viewMode === 'heatmap' ? ' is-active' : ''
+          }`}
+          onClick={onToggleViewMode}
+          aria-pressed={viewMode === 'heatmap'}
+          aria-label={`${tracker.title}: ${t(
+            viewMode === 'calendar' ? 'app.showHeatmap' : 'app.showCalendar',
+          )}`}
+        >
+          <span className="calendar-tracker-toggle-label">{tracker.title}</span>
+        </button>
+        <div
+          className={`calendar-header-side calendar-header-side--nav${
+            viewMode === 'heatmap' ? ' is-hidden' : ''
+          }`}
+          aria-hidden={viewMode === 'heatmap'}
+          inert={viewMode === 'heatmap'}
+        >
+          <div className="calendar-nav">
+            <button
+              type="button"
+              className="calendar-nav-button"
+              onClick={() => handleShiftMonth(-1)}
+              aria-label={t('app.prevMonth')}
             >
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="calendar-nav-button"
-            onClick={() => handleShiftMonth(1)}
-            aria-label={t('app.nextMonth')}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              focusable="false"
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="calendar-nav-button"
+              onClick={() => handleShiftMonth(1)}
+              aria-label={t('app.nextMonth')}
             >
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          </button>
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="calendar-weekdays" aria-hidden="true">
-        {weekdays.map((weekday, index) => (
-          <span key={index} className="calendar-weekday">
-            {weekday}
-          </span>
-        ))}
-      </div>
-
-      <div className="calendar-grid" role="group" aria-label={label}>
-        {Array.from({ length: GRID_CELL_COUNT }, (_, index) => {
-          const date = new Date(year, month, 1 - firstWeekdayOffset + index)
-          const inMonth =
-            date.getFullYear() === year && date.getMonth() === month
-
-          if (!inMonth) {
-            return (
-              <div
-                key={`outside-${index}`}
-                className="calendar-cell calendar-cell--blank"
-                aria-hidden="true"
-              />
-            )
-          }
-
-          const day = date.getDate()
-          const dateKey = formatDateKey(year, month, day)
-          const isToday = dateKey === todayKey
-          const isSelected = dateKey === selectedDate
-          const isFuture = dateKey > todayKey
-          const count = tracker.records[dateKey] ?? 0
-          const level = levelForCount(count, tracker.scale)
-          // 无障碍名称与 tooltip 始终展示原始次数，不展示档位号。
-          const countLabel = `${dayFormatter.format(date)}: ${count} ${count === 1 ? t('app.checkIn') : t('app.checkIns')}`
-
-          let state: CellState
-          if (isFuture) state = 'future'
-          else if (count > 0) state = 'heat'
-          else state = 'past'
-
-          // 今天与普通格使用同一套热力填充与文字对比色逻辑。
-          const heatStyle: CSSProperties | undefined =
-            state === 'heat'
-              ? {
-                  backgroundColor: levelColor(tracker.color, level),
-                  color: textColorForLevel(level),
-                }
-              : undefined
-
-          const pulse =
-            cellPulse && cellPulse.dateKey === dateKey && isSelected
-              ? cellPulse
-              : null
-
-          return (
-            <button
-              key={dateKey}
-              type="button"
-              className={`calendar-cell calendar-cell--${state}${isToday ? ' calendar-cell--today' : ''}${isSelected ? ' calendar-cell--selected' : ''}`}
-              data-date={dateKey}
-              disabled={isFuture}
-              onClick={() => onSelectDate(dateKey)}
-              aria-label={countLabel}
-              aria-pressed={isSelected ? true : undefined}
-              aria-current={isToday ? 'date' : undefined}
-              style={heatStyle}
-            >
-              <span
-                key={pulse ? `day-${pulse.id}` : 'day'}
-                className={`calendar-cell-day${pulse ? ' calendar-cell-day--pulse' : ''}`}
-              >
-                {day}
+      <div className="calendar-panes">
+        <div
+          className={`calendar-pane calendar-pane--calendar${
+            viewMode === 'calendar' ? ' is-active' : ''
+          }`}
+          aria-hidden={viewMode !== 'calendar'}
+          inert={viewMode !== 'calendar'}
+        >
+          <div className="calendar-weekdays" aria-hidden="true">
+            {weekdays.map((weekday, index) => (
+              <span key={index} className="calendar-weekday">
+                {weekday}
               </span>
-              {isToday ? (
-                <span
-                  className="calendar-cell-today-dot"
-                  style={{ backgroundColor: pairedAccentColor(tracker.color) }}
-                  aria-hidden="true"
-                />
-              ) : null}
-              {pulse ? (
-                <span
-                  key={`ripple-${pulse.id}`}
-                  className={`calendar-cell-ripple calendar-cell-ripple--${
-                    pulse.delta === 1 ? 'add' : 'subtract'
-                  }`}
-                  aria-hidden="true"
-                />
-              ) : null}
-            </button>
-          )
-        })}
+            ))}
+          </div>
+
+          <div className="calendar-grid" role="group" aria-label={label}>
+            {Array.from({ length: GRID_CELL_COUNT }, (_, index) => {
+              const date = new Date(year, month, 1 - firstWeekdayOffset + index)
+              const inMonth =
+                date.getFullYear() === year && date.getMonth() === month
+
+              if (!inMonth) {
+                return (
+                  <div
+                    key={`outside-${index}`}
+                    className="calendar-cell calendar-cell--blank"
+                    aria-hidden="true"
+                  />
+                )
+              }
+
+              const day = date.getDate()
+              const dateKey = formatDateKey(year, month, day)
+              const isToday = dateKey === todayKey
+              const isSelected = dateKey === selectedDate
+              const isFuture = dateKey > todayKey
+              const count = tracker.records[dateKey] ?? 0
+              const level = levelForCount(count, tracker.scale)
+              // 无障碍名称与 tooltip 始终展示原始次数，不展示档位号。
+              const countLabel = `${dayFormatter.format(date)}: ${count} ${count === 1 ? t('app.checkIn') : t('app.checkIns')}`
+
+              let state: CellState
+              if (isFuture) state = 'future'
+              else if (count > 0) state = 'heat'
+              else state = 'past'
+
+              // 今天与普通格使用同一套热力填充与文字对比色逻辑。
+              const heatStyle: CSSProperties | undefined =
+                state === 'heat'
+                  ? {
+                      backgroundColor: levelColor(tracker.color, level),
+                      color: textColorForLevel(level),
+                    }
+                  : undefined
+
+              const pulse =
+                cellPulse && cellPulse.dateKey === dateKey && isSelected
+                  ? cellPulse
+                  : null
+
+              return (
+                <button
+                  key={dateKey}
+                  type="button"
+                  className={`calendar-cell calendar-cell--${state}${isToday ? ' calendar-cell--today' : ''}${isSelected ? ' calendar-cell--selected' : ''}`}
+                  data-date={dateKey}
+                  disabled={isFuture}
+                  onClick={() => onSelectDate(dateKey)}
+                  aria-label={countLabel}
+                  aria-pressed={isSelected ? true : undefined}
+                  aria-current={isToday ? 'date' : undefined}
+                  style={heatStyle}
+                >
+                  <span
+                    key={pulse ? `day-${pulse.id}` : 'day'}
+                    className={`calendar-cell-day${pulse ? ' calendar-cell-day--pulse' : ''}`}
+                  >
+                    {day}
+                  </span>
+                  {isToday ? (
+                    <span
+                      className="calendar-cell-today-dot"
+                      style={{ backgroundColor: pairedAccentColor(tracker.color) }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  {pulse ? (
+                    <span
+                      key={`ripple-${pulse.id}`}
+                      className={`calendar-cell-ripple calendar-cell-ripple--${
+                        pulse.delta === 1 ? 'add' : 'subtract'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div
+          className={`calendar-pane calendar-pane--heatmap${
+            viewMode === 'heatmap' ? ' is-active' : ''
+          }`}
+          aria-hidden={viewMode !== 'heatmap'}
+          inert={viewMode !== 'heatmap'}
+        >
+          <HeatmapView tracker={tracker} className="heatmap-view--embedded" />
+        </div>
       </div>
 
       <div className="calendar-count-area">
@@ -409,6 +467,7 @@ export default function Calendar({
           type="button"
           className="calendar-adjust calendar-adjust--add"
           onClick={() => handleAdjustClick(1)}
+          disabled={viewMode !== 'calendar'}
           aria-label={t('app.addCheckIn')}
         >
           <span
@@ -428,7 +487,7 @@ export default function Calendar({
           type="button"
           className="calendar-adjust calendar-adjust--subtract"
           onClick={() => handleAdjustClick(-1)}
-          disabled={selectedCount <= 0}
+          disabled={viewMode !== 'calendar' || selectedCount <= 0}
           aria-label={t('app.removeCheckIn')}
         >
           <span

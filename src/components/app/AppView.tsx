@@ -15,8 +15,10 @@ import {
 } from '../../lib/trackerStore'
 import Sidebar from './Sidebar'
 import NewTrackerPopover from './NewTrackerPopover'
-import Calendar, { getTodayKey } from './Calendar'
-import HeatmapCard from './HeatmapCard'
+import Calendar, {
+  getTodayKey,
+  type CalendarViewMode,
+} from './Calendar'
 import AvatarMenu from './AvatarMenu'
 import SettingsDialog from './SettingsDialog'
 import { useI18n } from '../../lib/i18n'
@@ -92,6 +94,8 @@ export default function AppView({
     () => loadTrackers(username)[0]?.id ?? null,
   )
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayKey())
+  // 日历 / 内嵌热图视图状态放在 AppView：切换 tracker 时保留当前视图，不随 Calendar 重挂载重置。
+  const [viewMode, setViewMode] = useState<CalendarViewMode>('calendar')
   const [manageMode, setManageMode] = useState(false)
   const [trackerDialog, setTrackerDialog] = useState<TrackerDialogState>(null)
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false)
@@ -149,6 +153,12 @@ export default function AppView({
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [trackerDialog, settingsOpen, avatarMenuOpen, manageMode])
+
+  const handleToggleViewMode = useCallback(() => {
+    setViewMode((previous) =>
+      previous === 'calendar' ? 'heatmap' : 'calendar',
+    )
+  }, [])
 
   const handleOpenNewTracker = useCallback(() => {
     setAvatarMenuOpen(false)
@@ -331,6 +341,13 @@ export default function AppView({
     // 只响应触摸；鼠标与桌面拖拽不参与。manage 模式由遮罩 / inert 拦截，这里再兜底一次。
     if (event.pointerType !== 'touch' || manageMode || !event.isPrimary) return
     if (swipeGestureRef.current) return
+    // 内嵌热图横向滚动区域内的手势交给它自己，避免触发切换 tracker。
+    if (
+      event.target instanceof Element &&
+      event.target.closest('.heatmap-scroll')
+    ) {
+      return
+    }
 
     const list = trackersRef.current
     if (list.length <= 1) return
@@ -442,6 +459,8 @@ export default function AppView({
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
                 onAdjust={handleAdjust}
+                viewMode={viewMode}
+                onToggleViewMode={handleToggleViewMode}
               />
             ) : (
               <div className="app-empty">
@@ -477,9 +496,6 @@ export default function AppView({
           aria-hidden="true"
         />
       </section>
-
-      {/* 主应用之外的独立热图卡片：跟随当前激活 tracker 的全部历史与主题色 */}
-      <HeatmapCard tracker={activeTracker} />
 
       {trackerDialog && (
         <NewTrackerPopover

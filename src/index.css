@@ -1112,20 +1112,124 @@ button {
   line-height: 1.4;
 }
 
-/* 当前激活 tracker 的标题：位于左月标题与右导航按钮之间，严格水平居中 */
-.calendar-tracker-title {
+/* 左月标题 / 右导航包装层：热图模式下淡出横移并不可交互，中间切换按钮位置不动 */
+.calendar-header-side {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+  transition:
+    opacity 300ms ease,
+    transform 300ms ease,
+    visibility 0s linear 0s;
+}
+
+.calendar-header-side--month {
+  justify-self: start;
+  justify-content: flex-start;
+  min-width: 80px;
+}
+
+.calendar-header-side--nav {
+  justify-self: end;
+  justify-content: flex-end;
+  min-width: 80px;
+}
+
+.calendar-header-side.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 300ms ease,
+    transform 300ms ease,
+    visibility 0s linear 300ms;
+}
+
+.calendar-header-side--month.is-hidden {
+  transform: translateX(calc(var(--pane-shift) * -0.5));
+}
+
+.calendar-header-side--nav.is-hidden {
+  transform: translateX(calc(var(--pane-shift) * 0.5));
+}
+
+/* 当前激活 tracker 的标题切换按钮：胶囊形状 + 阴影，严格居中 */
+.calendar-tracker-toggle {
   justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   max-width: 220px;
   min-width: 0;
+  height: 34px;
+  padding: 0 16px;
+  overflow: hidden;
+  border: 1px solid var(--ctp-surface0);
+  border-radius: 999px;
+  background-color: var(--ctp-base);
   color: var(--ctp-text);
+  font-family: inherit;
   font-size: 15px;
   font-weight: 700;
   line-height: 1.4;
   text-align: center;
-  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    0 8px 18px rgba(76, 79, 105, 0.14),
+    0 2px 5px rgba(76, 79, 105, 0.08);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease,
+    transform 150ms ease;
+}
+
+.calendar-tracker-toggle:hover {
+  border-color: var(--ctp-surface1);
+  background-color: var(--ctp-mantle);
+  box-shadow:
+    0 10px 22px rgba(76, 79, 105, 0.18),
+    0 3px 7px rgba(76, 79, 105, 0.10);
+}
+
+.calendar-tracker-toggle:active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow:
+    0 4px 10px rgba(76, 79, 105, 0.14),
+    0 1px 3px rgba(76, 79, 105, 0.08);
+}
+
+.calendar-tracker-toggle:focus-visible {
+  outline: 3px solid rgba(30, 102, 245, 0.34);
+  outline-offset: 2px;
+}
+
+.calendar-tracker-toggle.is-active {
+  border-color: color-mix(in srgb, var(--tab-color, var(--ctp-blue)) 42%, var(--ctp-surface0));
+  background-color: color-mix(in srgb, var(--tab-color, var(--ctp-blue)) 10%, var(--ctp-base));
+  color: color-mix(in srgb, var(--tab-color, var(--ctp-blue)) 70%, var(--ctp-text));
+  box-shadow:
+    0 8px 20px color-mix(in srgb, var(--tab-color, var(--ctp-blue)) 24%, transparent),
+    0 2px 5px rgba(76, 79, 105, 0.08);
+}
+
+.calendar-tracker-toggle.is-active:hover {
+  border-color: color-mix(in srgb, var(--tab-color, var(--ctp-blue)) 55%, var(--ctp-surface0));
+  background-color: color-mix(in srgb, var(--tab-color, var(--ctp-blue)) 14%, var(--ctp-base));
+}
+
+.calendar-tracker-toggle-label {
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .calendar-nav {
@@ -1168,6 +1272,54 @@ button {
   display: block;
   width: 16px;
   height: 16px;
+}
+
+/*
+ * 日历与内嵌热图叠放在同一 grid 单元（参考 .auth-panes / .pane）：
+ * 容器高度取两者较大者（日历内容高度），底部计数与 +1/−1 在 pane 外保持不动。
+ */
+.calendar-panes {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 8px;
+}
+
+.calendar-pane {
+  grid-area: 1 / 1;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 300ms ease,
+    transform 300ms ease,
+    visibility 0s linear 300ms;
+}
+
+.calendar-pane--calendar {
+  transform: translateX(calc(var(--pane-shift) * -1));
+}
+
+.calendar-pane--heatmap {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transform: translateX(var(--pane-shift));
+}
+
+.calendar-pane.is-active {
+  z-index: 1;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  /* 用 none 而非 translateX(0)：避免为内嵌热图的 fixed tooltip 创建 containing block。 */
+  transform: none;
+  transition:
+    opacity 300ms ease,
+    transform 300ms ease,
+    visibility 0s linear 0s;
 }
 
 .calendar-weekdays {
@@ -1518,7 +1670,7 @@ button {
   color: var(--ctp-base);
 }
 
-.calendar-adjust--add:hover {
+.calendar-adjust--add:hover:not(:disabled) {
   background-color: color-mix(in srgb, var(--tab-color, var(--ctp-blue)) 90%, var(--ctp-text));
 }
 
@@ -2437,7 +2589,15 @@ button {
 
   /* 窄屏下给较长的月份名（如 Dezember / September）留出一行空间 */
   .calendar-title {
-    font-size: 15px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* 移动端：按钮宽度 = 内容宽 - 两侧各 104px 轨道 - 间距，保证标题按钮仍绝对居中且不挤压月份标题 */
+  .calendar-tracker-toggle {
+    width: clamp(64px, calc(100vw - 282px), 220px);
+    padding: 0 8px;
+    font-size: 14px;
   }
 
   .app-main-content.slide-in-right {
@@ -2516,6 +2676,7 @@ button {
   .calendar-nav-button,
   .calendar-cell,
   .calendar-adjust,
+  .calendar-tracker-toggle,
   .avatar-trigger,
   .avatar-menu-item,
   .user-switcher-close,
@@ -2547,6 +2708,12 @@ button {
     animation: none !important;
   }
 
+  .calendar-header-side,
+  .calendar-pane {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+
   .manage-overlay {
     transition: none !important;
   }
@@ -2556,17 +2723,9 @@ button {
    独立热图卡片（主应用之外，展示当前 tracker 全部历史并支持横向滚动）
    ========================================================================== */
 
-.heatmap-card {
-  width: 760px;
-  max-width: 100%;
-  margin-top: 20px;
-  padding: 18px 20px 16px;
-  border: 1px solid var(--ctp-surface0);
-  border-radius: 16px;
-  background-color: var(--ctp-base);
-  box-shadow:
-    0 24px 56px rgba(76, 79, 105, 0.10),
-    0 6px 16px rgba(76, 79, 105, 0.05);
+.heatmap-view {
+  width: 100%;
+  min-width: 0;
 }
 
 .heatmap-header {
@@ -2586,20 +2745,9 @@ button {
   line-height: 1.4;
 }
 
-.heatmap-preview-badge {
-  flex: none;
-  padding: 2px 8px;
-  border: 1px solid var(--ctp-surface0);
-  border-radius: 999px;
-  background-color: var(--ctp-mantle);
-  color: var(--ctp-subtext0);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
 .heatmap-scroll {
+  flex: 1;
+  min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -2619,14 +2767,12 @@ button {
 
 .heatmap-canvas {
   width: max-content;
-  min-width: 716px;
 }
 
 .heatmap-years,
 .heatmap-months {
   position: relative;
   height: 16px;
-  margin-left: 30px;
 }
 
 .heatmap-year {
@@ -2653,14 +2799,17 @@ button {
   display: flex;
   align-items: flex-start;
   gap: 6px;
+  min-width: 0;
 }
 
 .heatmap-weekdays {
   display: grid;
   flex: none;
+  /* 年份 + 月份两行共 32px，使星期标签与网格行严格对齐 */
   grid-template-rows: repeat(7, 10px);
   row-gap: 3px;
   width: 24px;
+  padding-top: 32px;
   color: var(--ctp-subtext0);
   font-size: 10px;
   line-height: 10px;
@@ -2787,9 +2936,10 @@ button {
   color: color-mix(in srgb, var(--ctp-base) 82%, var(--ctp-subtext0));
 }
 
-@media (max-width: 680px) {
-  .heatmap-card {
-    margin-top: 12px;
-    padding: 14px 14px 12px;
-  }
+/* 主卡片内嵌热图：在日历 pane 的可用区域内居中排布 */
+.heatmap-view--embedded {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
 }
