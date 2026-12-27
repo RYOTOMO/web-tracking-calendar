@@ -1301,8 +1301,6 @@ button {
   border-radius: 50%;
   pointer-events: none;
   transform: translateX(-50%);
-  /* 1px base 描边保证在深色热力填充上仍清晰可辨 */
-  box-shadow: 0 0 0 1px var(--ctp-base);
 }
 
 .calendar-cell--selected {
