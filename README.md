@@ -173,13 +173,13 @@ hostname -I | awk '{print $1}'   # 例如 172.24.x.x，然后访问 http://<该I
 docker compose up -d --build
 ```
 
-启动后访问：**http://localhost:3000**
+启动后访问：**http://localhost:14173**
 
 Compose 包含两个服务：
 
 | 服务 | 容器名 | 说明 |
 | --- | --- | --- |
-| `web-tracking` | `web-tracking` | Nginx 托管前端静态资源（宿主机 `3000:80`），并把 `/api/` 同源反代到 `api:8080`（`client_max_body_size 2m`） |
+| `web-tracking` | `web-tracking` | Nginx 托管前端静态资源（宿主机 `14173:80`），并把 `/api/` 同源反代到 `api:8080`（`client_max_body_size 2m`） |
 | `api` | `web-tracking-api` | Go 后端（鉴权、会话、SQLite、头像存储），不直接暴露到局域网，仅绑定 `127.0.0.1:8081:8080` 供本机调试 |
 
 `web-tracking` 通过 `depends_on` 等待 `api` 健康检查通过后启动；后端接口、Cookie 策略与环境变量详见 [`docs/backend.md`](docs/backend.md)。
@@ -201,7 +201,7 @@ docker compose logs -f api
 
 # 健康检查（直连后端 / 经 Nginx 反代）
 curl http://localhost:8081/api/health
-curl http://localhost:3000/api/health
+curl http://localhost:14173/api/health
 ```
 
 ### 更新与重建
@@ -370,7 +370,7 @@ docker compose version
 ```bash
 cd ~/project/web-tracking
 docker compose up -d --build
-curl -I http://localhost:3000
+curl -I http://localhost:14173
 ```
 
 自启链路为：
@@ -401,7 +401,7 @@ systemctl is-active docker          # active
 docker ps --filter name=web-tracking
 ```
 
-然后从 Windows 浏览器访问 `http://localhost:3000`。如果 `localhost` 无法访问，可尝试 `http://127.0.0.1:3000`，或使用 WSL IP：`hostname -I | awk '{print $1}'`，访问 `http://<WSL-IP>:3000`。
+然后从 Windows 浏览器访问 `http://localhost:14173`。如果 `localhost` 无法访问，可尝试 `http://127.0.0.1:14173`，或使用 WSL IP：`hostname -I | awk '{print $1}'`，访问 `http://<WSL-IP>:14173`。
 
 > 提醒：在 WSL 中执行 `wsl --shutdown` 会停止 WSL 及其中运行的容器；重新进入后 `restart: unless-stopped` 会将未手动停止的容器拉起。如果此前执行过 `docker compose stop` 或 `docker compose down`，需要重新 `docker compose up -d`。
 
