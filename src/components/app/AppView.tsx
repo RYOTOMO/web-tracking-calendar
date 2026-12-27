@@ -478,8 +478,8 @@ export default function AppView({
         />
       </section>
 
-      {/* 主应用之外的独立 GitHub 风格热图卡片 */}
-      <HeatmapCard trackers={trackers} />
+      {/* 主应用之外的独立热图卡片：跟随当前激活 tracker 的全部历史与主题色 */}
+      <HeatmapCard tracker={activeTracker} />
 
       {trackerDialog && (
         <NewTrackerPopover

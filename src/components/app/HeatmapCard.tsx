@@ -1,23 +1,35 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import type { HeatLevel } from '../../lib/color'
+import {
+  SCALE_THRESHOLDS,
+  levelColor,
+  levelForCount,
+  type HeatLevel,
+  type Scale,
+} from '../../lib/color'
 import { useI18n } from '../../lib/i18n'
 import type { Tracker } from '../../lib/trackerStore'
 import { formatDateKey } from './Calendar'
 
 interface HeatmapCardProps {
-  /** 当前用户的全部 trackers；热图按天聚合所有 tracker 的原始次数。 */
-  trackers: Tracker[]
+  /** 当前激活的 tracker；不存在时展示默认蓝色的演示数据。 */
+  tracker: Tracker | null
+}
+
+interface HeatmapStyle extends CSSProperties {
+  '--heat-color'?: string
 }
 
 /**
- * GitHub 风格贡献热图：固定 53 周 × 7 天（周一起始），
- * 默认聚合当前用户近一年所有 tracker 的打卡次数；
- * 若近一年没有任何真实记录，则使用确定性演示数据，并标注 Preview data。
+ * 独立热图卡片：展示当前 tracker 从最早记录至今的全部历史（允许横向滚动），
+ * 最少保留近 53 周；配色沿用站点颜色系统（主题色与 base 的 4 档混色）。
  */
 
 /**
@@ -30,23 +42,14 @@ const PREVIEW_TODAY: { year: number; month: number; day: number } | null = {
   day: 15,
 }
 
-function resolveTodayDate(): Date {
-  if (PREVIEW_TODAY) {
-    return new Date(
-      PREVIEW_TODAY.year,
-      PREVIEW_TODAY.month - 1,
-      PREVIEW_TODAY.day,
-    )
-  }
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-}
+/** 无记录 / 无 tracker 时的演示数据起点：固定 2024-01-01（周一），用于展示多年横向滚动。 */
+const DEMO_START = { year: 2024, month: 1, day: 1 }
 
-const WEEKS = 53
+/** 最少展示 53 周（一年）；真实记录更早时继续向左延伸。 */
+const MIN_WEEKS = 53
 /** 单列步进：10px 单元格 + 3px 列间距，月份标签按此定位。 */
 const WEEK_STEP_PX = 13
-/** 末列放不下月份文字时跳过标签，避免溢出卡片。 */
-const LAST_LABEL_WEEK = 50
+const FALLBACK_COLOR = '#1e66f5'
 
 interface HeatDay {
   key: string
@@ -66,10 +69,12 @@ interface MonthLabel {
 
 interface HeatmapData {
   weeks: HeatWeek[]
+  yearLabels: MonthLabel[]
   monthLabels: MonthLabel[]
   weekdayLabels: string[]
   total: number
   isPreview: boolean
+  rangeLabel: string
 }
 
 interface HeatmapTooltip {
@@ -80,13 +85,24 @@ interface HeatmapTooltip {
   placement: 'above' | 'below'
 }
 
-/** 聚合后的每日次数 → 4 档热力：1、2–3、4–6、7+。 */
-function heatLevelForCount(count: number): HeatLevel {
-  if (!Number.isFinite(count) || count <= 0) return 0
-  if (count >= 7) return 4
-  if (count >= 4) return 3
-  if (count >= 2) return 2
-  return 1
+function resolveTodayDate(): Date {
+  if (PREVIEW_TODAY) {
+    return new Date(
+      PREVIEW_TODAY.year,
+      PREVIEW_TODAY.month - 1,
+      PREVIEW_TODAY.day,
+    )
+  }
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate())
+}
+
+/** 返回给定日期所在周的周一（本地日期）。 */
+function getWeekMonday(date: Date): Date {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const offset = (monday.getDay() + 6) % 7
+  monday.setDate(monday.getDate() - offset)
+  return monday
 }
 
 /** 确定性字符串哈希（FNV-1a + 末尾扰动），保证演示数据每次刷新一致。 */
@@ -102,21 +118,49 @@ function hashDateKey(dateKey: string): number {
   return hash >>> 0
 }
 
-function demoCountForDate(dateKey: string, todayKey: string): number {
+/** 演示数据按当前 tracker 的 Daily scale 生成落在各档区间内的原始次数。 */
+function demoCountForDate(
+  dateKey: string,
+  todayKey: string,
+  scale: Scale,
+): number {
+  const thresholds = SCALE_THRESHOLDS[scale]
   const hash = hashDateKey(dateKey)
   let count = 0
 
   if (hash % 100 < 62) {
     const intensity = Math.floor(hash / 100) % 100
-    if (intensity < 34) count = 1
-    else if (intensity < 58) count = 2 + (intensity % 2)
-    else if (intensity < 82) count = 4 + (intensity % 2)
-    else count = 7 + (intensity % 3)
+    let level: 1 | 2 | 3 | 4
+    if (intensity < 34) level = 1
+    else if (intensity < 62) level = 2
+    else if (intensity < 84) level = 3
+    else level = 4
+
+    const lower = thresholds[level - 1]
+    let upper: number
+    if (level === 1) upper = thresholds[1] - 1
+    else if (level === 2) upper = thresholds[2] - 1
+    else if (level === 3) upper = thresholds[3] - 1
+    else upper = lower + Math.max(1, Math.round(lower * 0.15))
+    const span = Math.max(1, upper - lower + 1)
+    count = lower + (Math.floor(hash / 10000) % span)
   }
 
-  // 保证今天在演示数据里也有可见记录
-  if (dateKey === todayKey && count === 0) count = 3
+  // 保证今天在演示数据里也有可见记录（第 2 档）
+  if (dateKey === todayKey && count === 0) count = thresholds[1]
   return count
+}
+
+/** 估算月份标签像素宽度（用于多月份相邻时避免重叠与越界）。 */
+function createLabelMeasurer(): (label: string) => number {
+  if (typeof document === 'undefined') {
+    return (label) => Array.from(label).length * 7
+  }
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d')
+  if (!context) return (label) => Array.from(label).length * 7
+  context.font = '500 11px "Inter Variable", "Noto Sans SC Variable", sans-serif'
+  return (label) => context.measureText(label).width
 }
 
 /** 替换 `{name}` 占位符。 */
@@ -129,7 +173,7 @@ function formatMessage(
   )
 }
 
-export default function HeatmapCard({ trackers }: HeatmapCardProps) {
+export default function HeatmapCard({ tracker }: HeatmapCardProps) {
   const { t, locale } = useI18n()
   const todayDate = resolveTodayDate()
   const todayKey = formatDateKey(
@@ -137,41 +181,71 @@ export default function HeatmapCard({ trackers }: HeatmapCardProps) {
     todayDate.getMonth(),
     todayDate.getDate(),
   )
+  const heatColor = tracker?.color ?? FALLBACK_COLOR
 
-  const { weeks, monthLabels, weekdayLabels, total, isPreview } =
-    useMemo<HeatmapData>(() => {
+  const {
+    weeks,
+    yearLabels,
+    monthLabels,
+    weekdayLabels,
+    total,
+    isPreview,
+    rangeLabel,
+  } = useMemo<HeatmapData>(() => {
       const [todayYear, todayMonth, todayDay] = todayKey.split('-').map(Number)
       const today = new Date(todayYear, todayMonth - 1, todayDay)
       // 周一起始：0 = 周一 … 6 = 周日
-      const mondayOffset = (today.getDay() + 6) % 7
-      const currentWeekMonday = new Date(today)
-      currentWeekMonday.setDate(today.getDate() - mondayOffset)
-      const startDate = new Date(currentWeekMonday)
-      startDate.setDate(currentWeekMonday.getDate() - (WEEKS - 1) * 7)
+      const currentWeekMonday = getWeekMonday(today)
+      const minStart = new Date(currentWeekMonday)
+      minStart.setDate(currentWeekMonday.getDate() - (MIN_WEEKS - 1) * 7)
 
-      const startKey = formatDateKey(
+      // 当前 tracker 截至“今天”的全部真实记录（不设时间上限）。
+      const validRecords: Record<string, number> = {}
+      let earliestKey: string | null = null
+      if (tracker) {
+        for (const [dateKey, rawCount] of Object.entries(tracker.records)) {
+          if (dateKey > todayKey) continue
+          if (!Number.isFinite(rawCount) || rawCount <= 0) continue
+          validRecords[dateKey] = rawCount
+          if (earliestKey === null || dateKey < earliestKey) earliestKey = dateKey
+        }
+      }
+
+      const preview = earliestKey === null
+      let startDate = minStart
+      if (earliestKey) {
+        const [year, month, day] = earliestKey.split('-').map(Number)
+        const earliestMonday = getWeekMonday(new Date(year, month - 1, day))
+        // 有更早的真实记录时无限向左扩展，最少保证一年窗口。
+        if (earliestMonday < minStart) startDate = earliestMonday
+      } else {
+        const demoStart = new Date(
+          DEMO_START.year,
+          DEMO_START.month - 1,
+          DEMO_START.day,
+        )
+        // 演示数据从 2024-01-01 开始（若比最小窗口更早），展示多年横向滚动。
+        if (demoStart < startDate) startDate = demoStart
+      }
+
+      const startUtc = Date.UTC(
         startDate.getFullYear(),
         startDate.getMonth(),
         startDate.getDate(),
       )
+      const endUtc = Date.UTC(
+        currentWeekMonday.getFullYear(),
+        currentWeekMonday.getMonth(),
+        currentWeekMonday.getDate(),
+      )
+      const weekCount =
+        Math.round((endUtc - startUtc) / (7 * 86400000)) + 1
 
-      // 汇总所有 tracker 在展示区间内的原始次数（同一天多 tracker 直接相加）。
-      const realCounts: Record<string, number> = {}
-      let realTotal = 0
-      for (const tracker of trackers) {
-        for (const [dateKey, count] of Object.entries(tracker.records)) {
-          if (dateKey < startKey || dateKey > todayKey) continue
-          if (!Number.isFinite(count) || count <= 0) continue
-          realCounts[dateKey] = (realCounts[dateKey] ?? 0) + count
-          realTotal += count
-        }
-      }
-
-      const preview = realTotal === 0
+      const scale: Scale = tracker?.scale ?? 'standard'
       const heatWeeks: HeatWeek[] = []
-      let totalContributions = 0
+      let totalCheckIns = 0
 
-      for (let weekIndex = 0; weekIndex < WEEKS; weekIndex += 1) {
+      for (let weekIndex = 0; weekIndex < weekCount; weekIndex += 1) {
         const days: HeatDay[] = []
         for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
           const date = new Date(startDate)
@@ -185,26 +259,30 @@ export default function HeatmapCard({ trackers }: HeatmapCardProps) {
           let count = 0
           if (!future) {
             count = preview
-              ? demoCountForDate(key, todayKey)
-              : (realCounts[key] ?? 0)
-            totalContributions += count
+              ? demoCountForDate(key, todayKey, scale)
+              : (validRecords[key] ?? 0)
+            totalCheckIns += count
           }
           days.push({
             key,
             count,
-            level: heatLevelForCount(count),
+            level: levelForCount(count, scale),
             future,
           })
         }
         heatWeeks.push({ days })
       }
 
-      // 月份标签放在包含每月 1 号的周列；首周若没有 1 号则标出起始月份。
+      // 年份与月份分两行：年份标在每年 1 月所在列（首列兜底），月份按实际宽度避免重叠/越界。
       const monthFormatter = new Intl.DateTimeFormat(locale, {
         month: 'short',
       })
+      const measureLabel = createLabelMeasurer()
+      const gridWidth = weekCount * WEEK_STEP_PX - 3
+      const yearLabels: MonthLabel[] = []
       const labels: MonthLabel[] = []
-      for (let weekIndex = 0; weekIndex < WEEKS; weekIndex += 1) {
+
+      for (let weekIndex = 0; weekIndex < weekCount; weekIndex += 1) {
         let marker: Date | null = null
         for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
           const date = new Date(startDate)
@@ -215,16 +293,47 @@ export default function HeatmapCard({ trackers }: HeatmapCardProps) {
           }
         }
         if (!marker && weekIndex === 0) marker = startDate
-        if (!marker || weekIndex > LAST_LABEL_WEEK) continue
+        if (!marker) continue
 
-        const label = monthFormatter.format(marker)
-        const previous = labels[labels.length - 1]
-        // 起始残缺月份与下个月只隔 1–2 周时，保留更完整的后一个月份，避免标签重叠。
-        if (previous && weekIndex - previous.week < 3) {
-          labels[labels.length - 1] = { week: weekIndex, label }
-        } else {
-          labels.push({ week: weekIndex, label })
+        const left = weekIndex * WEEK_STEP_PX
+
+        // 年份行：首周或任意包含 1 月 1 日的周标出年份
+        const weekHasNewYear = marker.getMonth() === 0 && marker.getDate() === 1
+        if (weekIndex === 0 || weekHasNewYear) {
+          const yearLabel = String(marker.getFullYear())
+          const yearWidth = measureLabel(yearLabel) + 2
+          if (left + yearWidth <= gridWidth) {
+            const previousYear = yearLabels[yearLabels.length - 1]
+            if (
+              !previousYear ||
+              left >=
+                previousYear.week * WEEK_STEP_PX +
+                  measureLabel(previousYear.label) +
+                  4
+            ) {
+              yearLabels.push({ week: weekIndex, label: yearLabel })
+            }
+          }
         }
+
+        // 月份行：全部使用短月份名，与年份行配合阅读
+        const label = monthFormatter.format(marker)
+        const width = measureLabel(label) + 2
+        if (left + width > gridWidth) continue
+
+        const previous = labels[labels.length - 1]
+        if (previous) {
+          const previousWidth = measureLabel(previous.label) + 2
+          const previousLeft = previous.week * WEEK_STEP_PX
+          if (left < previousLeft + previousWidth + 2) {
+            // 过近时：起始残缺月份被后一个更完整的月份替换，其余情况跳过当前标签。
+            if (previous.week === 0) {
+              labels[labels.length - 1] = { week: weekIndex, label }
+            }
+            continue
+          }
+        }
+        labels.push({ week: weekIndex, label })
       }
 
       const weekdayFormatter = new Intl.DateTimeFormat(locale, {
@@ -235,14 +344,21 @@ export default function HeatmapCard({ trackers }: HeatmapCardProps) {
         weekdayFormatter.format(new Date(2024, 0, 1 + index)),
       )
 
+      const rangeFormatter = new Intl.DateTimeFormat(locale, {
+        month: 'short',
+        year: 'numeric',
+      })
+
       return {
         weeks: heatWeeks,
+        yearLabels,
         monthLabels: labels,
         weekdayLabels,
-        total: totalContributions,
+        total: totalCheckIns,
         isPreview: preview,
+        rangeLabel: `${rangeFormatter.format(startDate)} – ${rangeFormatter.format(today)}`,
       }
-    }, [trackers, locale, todayKey])
+    }, [tracker, locale, todayKey])
 
   const numberFormatter = useMemo(
     () => new Intl.NumberFormat(locale),
@@ -267,6 +383,43 @@ export default function HeatmapCard({ trackers }: HeatmapCardProps) {
         : formatMessage(t('heatmap.summaryOther'), { count: totalText })
 
   const [tooltip, setTooltip] = useState<HeatmapTooltip | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const weekCount = weeks.length
+  const trackerId = tracker?.id ?? null
+
+  // 默认滚动到最右侧（最新记录）；切换 tracker 或历史范围变化时也回到最新端。
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current
+    if (!scroller) return
+    scroller.scrollLeft = scroller.scrollWidth
+  }, [weekCount, trackerId])
+
+  // 鼠标滚轮在热图上转换为横向滚动；到达两端后把滚动交还页面。
+  useEffect(() => {
+    const scroller = scrollRef.current
+    if (!scroller) return
+
+    const handleWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return
+      if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return
+      if (scroller.scrollWidth <= scroller.clientWidth) return
+
+      const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+      const maxScroll = scroller.scrollWidth - scroller.clientWidth
+      const atStart = scroller.scrollLeft <= 0
+      const atEnd = scroller.scrollLeft >= maxScroll - 1
+      if ((delta < 0 && atStart) || (delta > 0 && atEnd)) return
+
+      event.preventDefault()
+      scroller.scrollLeft = Math.max(
+        0,
+        Math.min(maxScroll, scroller.scrollLeft + delta),
+      )
+    }
+
+    scroller.addEventListener('wheel', handleWheel, { passive: false })
+    return () => scroller.removeEventListener('wheel', handleWheel)
+  }, [])
 
   // 滚动或窗口尺寸变化时立即收起提示，避免 fixed 定位与格子脱节。
   useEffect(() => {
@@ -320,8 +473,14 @@ export default function HeatmapCard({ trackers }: HeatmapCardProps) {
           : formatMessage(t('heatmap.countOther'), { count: countText })
   }
 
+  const cardStyle: HeatmapStyle = { '--heat-color': heatColor }
+
   return (
-    <section className="heatmap-card" aria-label={t('heatmap.title')}>
+    <section
+      className="heatmap-card"
+      style={cardStyle}
+      aria-label={t('heatmap.title')}
+    >
       <div className="heatmap-header">
         <h2 className="heatmap-summary">{summaryText}</h2>
         {isPreview && (
@@ -329,9 +488,35 @@ export default function HeatmapCard({ trackers }: HeatmapCardProps) {
         )}
       </div>
 
-      <div className="heatmap-scroll">
+      <div
+        ref={scrollRef}
+        className="heatmap-scroll"
+        role="region"
+        tabIndex={0}
+        aria-label={t('heatmap.scrollLabel')}
+        onScroll={() => setTooltip(null)}
+      >
         <div className="heatmap-canvas">
-          <div className="heatmap-months" aria-hidden="true">
+          <div
+            className="heatmap-years"
+            aria-hidden="true"
+            style={{ width: weekCount * WEEK_STEP_PX - 3 }}
+          >
+            {yearLabels.map(({ week, label }) => (
+              <span
+                key={`${week}-${label}`}
+                className="heatmap-year"
+                style={{ left: week * WEEK_STEP_PX }}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+          <div
+            className="heatmap-months"
+            aria-hidden="true"
+            style={{ width: weekCount * WEEK_STEP_PX - 3 }}
+          >
             {monthLabels.map(({ week, label }) => (
               <span
                 key={`${week}-${label}`}
@@ -365,6 +550,11 @@ export default function HeatmapCard({ trackers }: HeatmapCardProps) {
                     className={`heatmap-cell heatmap-cell--level-${day.level}${
                       day.future ? ' heatmap-cell--future' : ''
                     }`}
+                    style={
+                      !day.future && day.level > 0
+                        ? { backgroundColor: levelColor(heatColor, day.level) }
+                        : undefined
+                    }
                     aria-hidden="true"
                     onPointerEnter={
                       day.future
@@ -381,12 +571,18 @@ export default function HeatmapCard({ trackers }: HeatmapCardProps) {
       </div>
 
       <div className="heatmap-footer">
+        <span className="heatmap-range">{rangeLabel}</span>
         <div className="heatmap-legend" aria-hidden="true">
           <span>{t('heatmap.less')}</span>
           {[0, 1, 2, 3, 4].map((level) => (
             <span
               key={level}
               className={`heatmap-legend-cell heatmap-cell--level-${level}`}
+              style={
+                level > 0
+                  ? { backgroundColor: levelColor(heatColor, level) }
+                  : undefined
+              }
             />
           ))}
           <span>{t('heatmap.more')}</span>

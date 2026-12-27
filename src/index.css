@@ -2553,7 +2553,7 @@ button {
 }
 
 /* ==========================================================================
-   独立 GitHub 风格热图卡片（主应用之外）
+   独立热图卡片（主应用之外，展示当前 tracker 全部历史并支持横向滚动）
    ========================================================================== */
 
 .heatmap-card {
@@ -2602,6 +2602,7 @@ button {
 .heatmap-scroll {
   overflow-x: auto;
   overflow-y: hidden;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -2610,16 +2611,32 @@ button {
   display: none;
 }
 
+.heatmap-scroll:focus-visible {
+  outline: 2px solid var(--heat-color, var(--ctp-blue));
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
 .heatmap-canvas {
   width: max-content;
   min-width: 716px;
 }
 
+.heatmap-years,
 .heatmap-months {
   position: relative;
-  width: 686px;
   height: 16px;
   margin-left: 30px;
+}
+
+.heatmap-year {
+  position: absolute;
+  top: 0;
+  color: var(--ctp-subtext1);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
 }
 
 .heatmap-month {
@@ -2677,30 +2694,26 @@ button {
   background-color: color-mix(in srgb, var(--ctp-surface0) 62%, var(--ctp-base));
 }
 
-.heatmap-cell--level-1 {
-  background-color: color-mix(in srgb, var(--ctp-green) 25%, var(--ctp-base));
-}
-
-.heatmap-cell--level-2 {
-  background-color: color-mix(in srgb, var(--ctp-green) 50%, var(--ctp-base));
-}
-
-.heatmap-cell--level-3 {
-  background-color: color-mix(in srgb, var(--ctp-green) 75%, var(--ctp-base));
-}
-
-.heatmap-cell--level-4 {
-  background-color: var(--ctp-green);
-}
-
+/* 1–4 档填充色跟随当前 tracker 主题色，由 levelColor() 内联设置（25/50/75/100%） */
 .heatmap-cell.heatmap-cell--future {
   background-color: transparent;
 }
 
 .heatmap-footer {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
   margin-top: 10px;
+}
+
+.heatmap-range {
+  color: var(--ctp-subtext0);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .heatmap-legend {
