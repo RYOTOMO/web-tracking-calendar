@@ -7,7 +7,7 @@ import {
 import type { HeatLevel } from '../../lib/color'
 import { useI18n } from '../../lib/i18n'
 import type { Tracker } from '../../lib/trackerStore'
-import { formatDateKey, getTodayKey } from './Calendar'
+import { formatDateKey } from './Calendar'
 
 interface HeatmapCardProps {
   /** 当前用户的全部 trackers；热图按天聚合所有 tracker 的原始次数。 */
@@ -19,6 +19,28 @@ interface HeatmapCardProps {
  * 默认聚合当前用户近一年所有 tracker 的打卡次数；
  * 若近一年没有任何真实记录，则使用确定性演示数据，并标注 Preview data。
  */
+
+/**
+ * 仅用于预览热图在不同月份下的布局：覆盖本容器的「今天」，不影响主日历与其他 UI。
+ * 设为 null 即恢复真实日期；月份按 1–12 填写。
+ */
+const PREVIEW_TODAY: { year: number; month: number; day: number } | null = {
+  year: 2026,
+  month: 5,
+  day: 15,
+}
+
+function resolveTodayDate(): Date {
+  if (PREVIEW_TODAY) {
+    return new Date(
+      PREVIEW_TODAY.year,
+      PREVIEW_TODAY.month - 1,
+      PREVIEW_TODAY.day,
+    )
+  }
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate())
+}
 
 const WEEKS = 53
 /** 单列步进：10px 单元格 + 3px 列间距，月份标签按此定位。 */
@@ -109,12 +131,17 @@ function formatMessage(
 
 export default function HeatmapCard({ trackers }: HeatmapCardProps) {
   const { t, locale } = useI18n()
-  const todayKey = getTodayKey()
+  const todayDate = resolveTodayDate()
+  const todayKey = formatDateKey(
+    todayDate.getFullYear(),
+    todayDate.getMonth(),
+    todayDate.getDate(),
+  )
 
   const { weeks, monthLabels, weekdayLabels, total, isPreview } =
     useMemo<HeatmapData>(() => {
-      const now = new Date()
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+      const [todayYear, todayMonth, todayDay] = todayKey.split('-').map(Number)
+      const today = new Date(todayYear, todayMonth - 1, todayDay)
       // 周一起始：0 = 周一 … 6 = 周日
       const mondayOffset = (today.getDay() + 6) % 7
       const currentWeekMonday = new Date(today)
