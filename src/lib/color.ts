@@ -108,40 +108,43 @@ export function mix(fromHex: string, toHex: string, ratio: number): string {
 /** 热力档位：0 = 无记录，1-4 对应由浅到深的四档。 */
 export type HeatLevel = 0 | 1 | 2 | 3 | 4
 
-/** 每个 tracker 的频率刻度（Daily scale）。 */
-export type Scale = 'light' | 'standard' | 'frequent'
-
-/** 刻度阈值表：数组为进入第 1~4 档的最小原始次数。 */
-const SCALE_THRESHOLDS: Record<
-  Scale,
-  readonly [number, number, number, number]
-> = {
-  light: [1, 2, 3, 4],
-  standard: [1, 4, 8, 12],
-  frequent: [1, 6, 12, 20],
+export interface HistoryStats {
+  /** 截至今天的历史单日最高次数；更新记录后立即刷新，作为所有日期的热力分档基准。 */
+  maxCount: number
 }
 
 /**
- * 原始打卡次数 + 频率刻度 → 热力档位。
- * count <= 0 → 0；超过最高阈值 → 4。只影响显示档位，不截断存储的原始次数。
+ * 统计截至今天（含今天）的历史最高单日次数。
+ * 未来日期与非法次数忽略；今日次数同样参与统计，因此刷新纪录后新基准立即生效。
  */
-export function levelForCount(count: number, scale: Scale): HeatLevel {
-  if (!Number.isFinite(count) || count <= 0) return 0
+export function analyzeHistory(
+  records: Record<string, number>,
+  todayKey: string,
+): HistoryStats {
+  let maxCount = 0
 
-  const thresholds = SCALE_THRESHOLDS[scale] ?? SCALE_THRESHOLDS.standard
-  if (count >= thresholds[3]) return 4
-  if (count >= thresholds[2]) return 3
-  if (count >= thresholds[1]) return 2
-  if (count >= thresholds[0]) return 1
-  return 0
+  for (const [dateKey, rawCount] of Object.entries(records)) {
+    if (!Number.isFinite(rawCount) || rawCount <= 0) continue
+    if (dateKey > todayKey) continue
+    if (rawCount > maxCount) maxCount = rawCount
+  }
+
+  return { maxCount }
 }
 
-/** 默认旧档位映射（保留导出，日历已改用 levelForCount(count, scale)）。 */
-export function countToLevel(count: number): HeatLevel {
+/**
+ * 按当日次数占历史最高单日次数的比例计算热力档位（不再使用预设刻度）。
+ * 0 次 → 0；1–25% → 1；25–50% → 2；50–75% → 3；75% 以上（含最高记录）→ 4。
+ * 只影响显示档位，不截断存储的原始次数。
+ */
+export function levelForCount(count: number, maxCount: number): HeatLevel {
   if (!Number.isFinite(count) || count <= 0) return 0
-  if (count === 1) return 1
-  if (count <= 3) return 2
-  if (count <= 6) return 3
+  if (!Number.isFinite(maxCount) || maxCount <= 0) return 0
+
+  const ratio = Math.min(1, count / maxCount)
+  if (ratio <= 0.25) return 1
+  if (ratio <= 0.5) return 2
+  if (ratio <= 0.75) return 3
   return 4
 }
 

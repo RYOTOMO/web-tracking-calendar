@@ -8,10 +8,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import {
+  analyzeHistory,
   levelColor,
   levelForCount,
   type HeatLevel,
-  type Scale,
 } from '../../lib/color'
 import { useI18n } from '../../lib/i18n'
 import type { Tracker } from '../../lib/trackerStore'
@@ -133,6 +133,10 @@ export function HeatmapView({ tracker, className }: HeatmapViewProps) {
     today.getDate(),
   )
   const heatColor = tracker?.color ?? FALLBACK_COLOR
+  const historyStats = useMemo(
+    () => analyzeHistory(tracker?.records ?? {}, todayKey),
+    [tracker, todayKey],
+  )
 
   const {
     weeks,
@@ -182,7 +186,6 @@ export function HeatmapView({ tracker, className }: HeatmapViewProps) {
       const weekCount =
         Math.round((endUtc - startUtc) / (7 * 86400000)) + 1
 
-      const scale: Scale = tracker?.scale ?? 'standard'
       const heatWeeks: HeatWeek[] = []
       let totalCheckIns = 0
 
@@ -205,7 +208,7 @@ export function HeatmapView({ tracker, className }: HeatmapViewProps) {
           days.push({
             key,
             count,
-            level: levelForCount(count, scale),
+            level: levelForCount(count, historyStats.maxCount),
             future,
           })
         }
@@ -296,7 +299,7 @@ export function HeatmapView({ tracker, className }: HeatmapViewProps) {
         total: totalCheckIns,
         rangeLabel: `${rangeFormatter.format(startDate)} – ${rangeFormatter.format(dayToday)}`,
       }
-    }, [tracker, locale, todayKey])
+    }, [tracker, locale, todayKey, historyStats.maxCount])
 
   const numberFormatter = useMemo(
     () => new Intl.NumberFormat(locale),

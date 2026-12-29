@@ -16,9 +16,9 @@ interface SidebarProps {
   manageMode: boolean
   onSelectTracker: (id: string) => void
   onDeleteTracker: (id: string) => void
-  onEditTracker: (id: string) => void
+  onEditTracker: (id: string, anchorRect: DOMRect) => void
   onToggleManage: () => void
-  onOpenNewTracker: () => void
+  onOpenNewTracker: (anchorRect: DOMRect) => void
 }
 
 interface TooltipState {
@@ -126,7 +126,7 @@ export default function Sidebar({
     event.preventDefault()
     if (isRemoving || manageModeRef.current) return
     hideTooltip()
-    onEditTracker(id)
+    onEditTracker(id, event.currentTarget.getBoundingClientRect())
   }
 
   return (
@@ -210,7 +210,9 @@ export default function Sidebar({
           <button
             type="button"
             className="sidebar-action sidebar-action--new"
-            onClick={onOpenNewTracker}
+            onClick={(event) =>
+              onOpenNewTracker(event.currentTarget.getBoundingClientRect())
+            }
             aria-label={t('app.newTracker')}
             disabled={manageMode}
           >

@@ -14,17 +14,13 @@
  * 会话通过 HttpOnly Cookie 携带，前端不再直接保存或拼接用户数据。
  */
 
-import type { Scale } from './color'
-
 export const TRACKERS_STORAGE_KEY = 'wt_trackers'
 
 export interface Tracker {
   id: string
   title: string
   color: string
-  /** 频率刻度（Daily scale）；旧数据缺少该字段时在 normalize 中回退为 'standard'。 */
-  scale: Scale
-  /** 键为本地日期 YYYY-MM-DD，值为正整数打卡次数。 */
+  /** 键为本地日期 YYYY-MM-DD，值为正整数打卡次数。热力档位直接由历史最高次数实时计算。 */
   records: Record<string, number>
 }
 
@@ -56,17 +52,10 @@ function normalizeRecords(value: unknown): Record<string, number> {
   return records
 }
 
-function normalizeScale(value: unknown): Scale {
-  // 旧版本 localStorage 数据没有 scale 字段（或值不合法）时统一回退为 standard。
-  return value === 'light' || value === 'standard' || value === 'frequent'
-    ? value
-    : 'standard'
-}
-
 function normalizeTracker(value: unknown): Tracker | null {
   if (!isRecord(value)) return null
 
-  const { id, title, color, scale, records } = value
+  const { id, title, color, records } = value
   if (typeof id !== 'string' || !id.trim()) return null
   if (typeof title !== 'string' || !title.trim()) return null
 
@@ -78,7 +67,7 @@ function normalizeTracker(value: unknown): Tracker | null {
       typeof color === 'string' && HEX_COLOR_PATTERN.test(color)
         ? color
         : FALLBACK_COLOR,
-    scale: normalizeScale(scale),
+    // 旧版本可能带有 scale 字段，这里只保留新结构需要的字段，热力档位实时计算。
     records: normalizeRecords(records),
   }
 }

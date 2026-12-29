@@ -2052,18 +2052,74 @@ button {
 }
 
 .new-tracker-popover {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
   width: 280px;
-  max-width: 100%;
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
-  padding: 16px;
-  overflow-y: auto;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  border: 1px solid var(--ctp-surface0);
   border-radius: 14px;
   background-color: var(--ctp-base);
   box-shadow:
     0 24px 56px rgba(76, 79, 105, 0.10),
     0 6px 16px rgba(76, 79, 105, 0.05);
+}
+
+.new-tracker-popover.is-positioned {
   animation: popover-in 180ms ease both;
+}
+
+.new-tracker-popover-content {
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+  border-radius: inherit;
+}
+
+/* 微信聊天气泡式小角：与卡片同底色、带同色边框，并指向触发按钮 / tab。 */
+.new-tracker-popover-arrow {
+  position: absolute;
+  display: block;
+  width: 10px;
+  height: 10px;
+  border: 0;
+  background-color: var(--ctp-base);
+  pointer-events: none;
+}
+
+.new-tracker-popover[data-placement="right"] .new-tracker-popover-arrow {
+  top: calc(var(--popover-arrow-offset, 24px) - 5px);
+  left: -6px;
+  border-bottom: 1px solid var(--ctp-surface0);
+  border-left: 1px solid var(--ctp-surface0);
+  transform: rotate(45deg);
+}
+
+.new-tracker-popover[data-placement="left"] .new-tracker-popover-arrow {
+  top: calc(var(--popover-arrow-offset, 24px) - 5px);
+  right: -6px;
+  border-top: 1px solid var(--ctp-surface0);
+  border-right: 1px solid var(--ctp-surface0);
+  transform: rotate(45deg);
+}
+
+.new-tracker-popover[data-placement="bottom"] .new-tracker-popover-arrow {
+  top: -6px;
+  left: calc(var(--popover-arrow-offset, 24px) - 5px);
+  border-top: 1px solid var(--ctp-surface0);
+  border-left: 1px solid var(--ctp-surface0);
+  transform: rotate(45deg);
+}
+
+.new-tracker-popover[data-placement="top"] .new-tracker-popover-arrow {
+  bottom: -6px;
+  left: calc(var(--popover-arrow-offset, 24px) - 5px);
+  border-right: 1px solid var(--ctp-surface0);
+  border-bottom: 1px solid var(--ctp-surface0);
+  transform: rotate(45deg);
 }
 
 @keyframes popover-in {
@@ -2153,66 +2209,6 @@ button {
   box-shadow:
     0 0 0 2px var(--ctp-base),
     0 0 0 4px var(--ctp-blue);
-}
-
-/* ---------- Daily scale 单选区 ---------- */
-
-.scale-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.scale-option {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--ctp-surface0);
-  border-radius: 8px;
-  background-color: transparent;
-  cursor: pointer;
-  transition:
-    background-color 180ms ease,
-    border-color 180ms ease;
-}
-
-.scale-option:hover:not(.is-selected) {
-  background-color: color-mix(in srgb, var(--ctp-crust) 50%, transparent);
-}
-
-/* 选中态：蓝色边框 + 浅蓝底 */
-.scale-option.is-selected {
-  border-color: var(--ctp-blue);
-  background-color: rgba(30, 102, 245, 0.08);
-}
-
-.scale-option:has(.scale-radio:focus-visible) {
-  outline: 2px solid rgba(30, 102, 245, 0.45);
-  outline-offset: 2px;
-}
-
-/* 原生 radio 保留键盘与读屏语义，视觉上由外层 label 承载 */
-.scale-radio {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.scale-name {
-  color: var(--ctp-text);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
 }
 
 .popover-actions {
@@ -2683,7 +2679,6 @@ button {
   .user-switcher-item,
   .popover-input,
   .color-swatch,
-  .scale-option,
   .settings-close,
   .settings-language-option,
   .popover-button,

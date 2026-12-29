@@ -7,6 +7,7 @@ import {
   type CSSProperties,
 } from 'react'
 import {
+  analyzeHistory,
   levelColor,
   levelForCount,
   pairedAccentColor,
@@ -192,6 +193,10 @@ export default function Calendar({
   }, [cellPulse])
 
   const todayKey = getTodayKey()
+  const historyStats = useMemo(
+    () => analyzeHistory(tracker.records, todayKey),
+    [tracker.records, todayKey],
+  )
   const { year, month } = visibleMonth
   const firstWeekdayOffset = (new Date(year, month, 1).getDay() + 6) % 7
   const label = monthFormatter.format(new Date(year, month, 1))
@@ -361,7 +366,7 @@ export default function Calendar({
               const isSelected = dateKey === selectedDate
               const isFuture = dateKey > todayKey
               const count = tracker.records[dateKey] ?? 0
-              const level = levelForCount(count, tracker.scale)
+              const level = levelForCount(count, historyStats.maxCount)
               // 无障碍名称与 tooltip 始终展示原始次数，不展示档位号。
               const countLabel = `${dayFormatter.format(date)}: ${count} ${count === 1 ? t('app.checkIn') : t('app.checkIns')}`
 

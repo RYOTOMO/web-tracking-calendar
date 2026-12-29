@@ -7,7 +7,6 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import type { Scale } from '../../lib/color'
 import {
   loadTrackers,
   saveTrackers,
@@ -38,8 +37,8 @@ interface AppMainStyle extends CSSProperties {
 
 /** 同一个 NewTrackerPopover 的两种打开模式：新建 / 右键编辑既有 tracker。 */
 type TrackerDialogState =
-  | { mode: 'create' }
-  | { mode: 'edit'; tracker: Tracker }
+  | { mode: 'create'; anchorRect: DOMRect }
+  | { mode: 'edit'; tracker: Tracker; anchorRect: DOMRect }
   | null
 
 type SlideDirection = 'next' | 'prev'
@@ -160,20 +159,20 @@ export default function AppView({
     )
   }, [])
 
-  const handleOpenNewTracker = useCallback(() => {
+  const handleOpenNewTracker = useCallback((anchorRect: DOMRect) => {
     setAvatarMenuOpen(false)
-    setTrackerDialog({ mode: 'create' })
+    setTrackerDialog({ mode: 'create', anchorRect })
   }, [])
 
   const handleCloseTrackerDialog = useCallback(() => {
     setTrackerDialog(null)
   }, [])
 
-  const handleEditTracker = useCallback((id: string) => {
+  const handleEditTracker = useCallback((id: string, anchorRect: DOMRect) => {
     const tracker = trackersRef.current.find((item) => item.id === id)
     if (!tracker) return
     setAvatarMenuOpen(false)
-    setTrackerDialog({ mode: 'edit', tracker })
+    setTrackerDialog({ mode: 'edit', tracker, anchorRect })
   }, [])
 
   const handleToggleAvatarMenu = useCallback(() => {
@@ -228,7 +227,7 @@ export default function AppView({
     setActiveTrackerId(id)
   }, [])
 
-  const handleCreateTracker = (title: string, color: string, scale: Scale) => {
+  const handleCreateTracker = (title: string, color: string) => {
     const trimmedTitle = title.trim()
     if (!trimmedTitle) return
 
@@ -236,7 +235,6 @@ export default function AppView({
       id: createTrackerId(),
       title: trimmedTitle,
       color,
-      scale,
       records: {},
     }
     const next = [...trackersRef.current, tracker]
@@ -254,7 +252,7 @@ export default function AppView({
     setAvatarMenuOpen(false)
   }
 
-  const handleUpdateTracker = (title: string, color: string, scale: Scale) => {
+  const handleUpdateTracker = (title: string, color: string) => {
     if (!trackerDialog || trackerDialog.mode !== 'edit') return
     const trimmedTitle = title.trim()
     if (!trimmedTitle) return
@@ -266,10 +264,10 @@ export default function AppView({
       return
     }
 
-    // 编辑只更新 title / color / scale；id 不变，records 原样保留。
+    // 编辑只更新 title / color；id 与 records 原样保留。
     const next = current.map((tracker) =>
       tracker.id === targetId
-        ? { ...tracker, title: trimmedTitle, color, scale }
+        ? { ...tracker, title: trimmedTitle, color }
         : tracker,
     )
 
@@ -468,7 +466,11 @@ export default function AppView({
                 <button
                   type="button"
                   className="app-empty-button"
-                  onClick={handleOpenNewTracker}
+                  onClick={(event) =>
+                    handleOpenNewTracker(
+                      event.currentTarget.getBoundingClientRect(),
+                    )
+                  }
                 >
                   {t('app.createOne')}
                 </button>
@@ -505,6 +507,7 @@ export default function AppView({
               : 'create'
           }
           mode={trackerDialog.mode}
+          anchorRect={trackerDialog.anchorRect}
           initialValues={
             trackerDialog.mode === 'edit' ? trackerDialog.tracker : undefined
           }
