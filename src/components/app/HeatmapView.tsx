@@ -64,6 +64,25 @@ interface HeatmapTooltip {
   placement: 'above' | 'below'
 }
 
+interface SmoothScrollState {
+  rafId: number | null
+  target: number | null
+  /** 本轮缓动的起始位置与起始时间，用于避免读取被浏览器取整的 scrollLeft 造成漂移。 */
+  from: number
+  startedAt: number
+}
+
+/** 立即取消正在进行的平滑滚动（切换 tracker、用户接管滚动时调用）。 */
+function cancelSmoothScroll(state: SmoothScrollState) {
+  if (state.rafId !== null) {
+    window.cancelAnimationFrame(state.rafId)
+    state.rafId = null
+  }
+  state.target = null
+  state.from = 0
+  state.startedAt = 0
+}
+
 /** 生成稳定的本地日期键 YYYY-MM-DD（不使用 toISOString，避免 UTC 偏移跨天）。 */
 function formatDateKey(year: number, monthIndex: number, day: number): string {
   const month = String(monthIndex + 1).padStart(2, '0')
@@ -303,6 +322,12 @@ export function HeatmapView({ tracker, className }: HeatmapViewProps) {
 
   const [tooltip, setTooltip] = useState<HeatmapTooltip | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const smoothScrollRef = useRef<SmoothScrollState>({
+    rafId: null,
+    target: null,
+    from: 0,
+    startedAt: 0,
+  })
   const weekCount = weeks.length
   const trackerId = tracker?.id ?? null
 
@@ -310,34 +335,97 @@ export function HeatmapView({ tracker, className }: HeatmapViewProps) {
   useLayoutEffect(() => {
     const scroller = scrollRef.current
     if (!scroller) return
+    cancelSmoothScroll(smoothScrollRef.current)
+    // 首次定位直接跳到最新端，不播平滑动画。
     scroller.scrollLeft = scroller.scrollWidth
   }, [weekCount, trackerId])
 
-  // 鼠标滚轮在热图上转换为横向滚动；到达两端后把滚动交还页面。
+  // 鼠标滚轮在热图上转换为平滑的横向滚动；到达两端后把滚动交还页面。
   useEffect(() => {
     const scroller = scrollRef.current
     if (!scroller) return
+    const state = smoothScrollRef.current
+
+    const animate = (now: number) => {
+      if (state.target === null) {
+        state.rafId = null
+        return
+      }
+      const elapsed = Math.max(0, now - state.startedAt)
+      // 基础指数阻尼缓动（与帧率无关）：按起始位置与经过时间直接求值，避免被取整的 scrollLeft 累积误差。
+      const progress = 1 - Math.exp(-elapsed / 80)
+      const remaining = Math.abs(state.target - state.from) * (1 - progress)
+      if (remaining < 0.5) {
+        scroller.scrollLeft = state.target
+        state.target = null
+        state.rafId = null
+        return
+      }
+      scroller.scrollLeft =
+        state.from + (state.target - state.from) * progress
+      state.rafId = window.requestAnimationFrame(animate)
+    }
+
+    const startSmoothScroll = (next: number) => {
+      state.from = scroller.scrollLeft
+      state.target = next
+      state.startedAt = performance.now()
+      if (state.rafId === null) {
+        state.rafId = window.requestAnimationFrame(animate)
+      }
+    }
 
     const handleWheel = (event: WheelEvent) => {
       if (event.ctrlKey) return
-      if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return
+      if (event.deltaX === 0 && event.deltaY === 0) return
+      // 横向滚轮/触控板交给浏览器原生滚动（触控板本身平滑），并停止自定义缓动。
+      if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
+        cancelSmoothScroll(state)
+        return
+      }
       if (scroller.scrollWidth <= scroller.clientWidth) return
 
-      const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+      const unit =
+        event.deltaMode === 1
+          ? 16
+          : event.deltaMode === 2
+            ? scroller.clientWidth
+            : 1
+      const delta = event.deltaY * unit
       const maxScroll = scroller.scrollWidth - scroller.clientWidth
-      const atStart = scroller.scrollLeft <= 0
-      const atEnd = scroller.scrollLeft >= maxScroll - 1
-      if ((delta < 0 && atStart) || (delta > 0 && atEnd)) return
+      // 以缓动目标为基准判断边界：到达两端后不再拦截，让页面继续纵向滚动。
+      const base = state.target ?? scroller.scrollLeft
+      if ((delta < 0 && base <= 0) || (delta > 0 && base >= maxScroll - 0.5)) {
+        return
+      }
 
       event.preventDefault()
-      scroller.scrollLeft = Math.max(
-        0,
-        Math.min(maxScroll, scroller.scrollLeft + delta),
-      )
+      const next = Math.max(0, Math.min(maxScroll, base + delta))
+
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        cancelSmoothScroll(state)
+        scroller.scrollLeft = next
+        return
+      }
+
+      startSmoothScroll(next)
     }
 
+    // 用户拖动滚动条、触摸或键盘接管时停止缓动，避免与原生输入争抢。
+    const handleUserScroll = () => cancelSmoothScroll(state)
+
     scroller.addEventListener('wheel', handleWheel, { passive: false })
-    return () => scroller.removeEventListener('wheel', handleWheel)
+    scroller.addEventListener('pointerdown', handleUserScroll)
+    scroller.addEventListener('touchstart', handleUserScroll, { passive: true })
+    scroller.addEventListener('keydown', handleUserScroll)
+
+    return () => {
+      cancelSmoothScroll(state)
+      scroller.removeEventListener('wheel', handleWheel)
+      scroller.removeEventListener('pointerdown', handleUserScroll)
+      scroller.removeEventListener('touchstart', handleUserScroll)
+      scroller.removeEventListener('keydown', handleUserScroll)
+    }
   }, [])
 
   // 滚动或窗口尺寸变化时立即收起提示，避免 fixed 定位与格子脱节。

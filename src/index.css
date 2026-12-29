@@ -2720,7 +2720,7 @@ button {
 }
 
 /* ==========================================================================
-   独立热图卡片（主应用之外，展示当前 tracker 全部历史并支持横向滚动）
+   热图（主卡片内嵌，展示当前 tracker 全部历史并支持平滑横向滚动）
    ========================================================================== */
 
 .heatmap-view {
@@ -2746,17 +2746,52 @@ button {
 }
 
 .heatmap-scroll {
+  /* 滚动条滑块：当前主题色与 base 的最浅混色（对应热力 1 档 25%），悬停略深 */
+  --heatmap-scrollbar-thumb: color-mix(
+    in srgb,
+    var(--heat-color, var(--ctp-blue)) 25%,
+    var(--ctp-base)
+  );
   flex: 1;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+}
+
+/* Firefox 不支持 ::-webkit-scrollbar，用标准属性提供等价细滚动条；避免标准属性覆盖 Chromium 自定义样式 */
+@supports (-moz-appearance: none) {
+  .heatmap-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--heatmap-scrollbar-thumb) transparent;
+  }
+}
+
+.heatmap-scroll:hover {
+  --heatmap-scrollbar-thumb: color-mix(
+    in srgb,
+    var(--heat-color, var(--ctp-blue)) 42%,
+    var(--ctp-base)
+  );
 }
 
 .heatmap-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.heatmap-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.heatmap-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background-color: var(--heatmap-scrollbar-thumb);
+}
+
+.heatmap-scroll::-webkit-scrollbar-button,
+.heatmap-scroll::-webkit-scrollbar-corner {
   display: none;
+  background: transparent;
 }
 
 .heatmap-scroll:focus-visible {
